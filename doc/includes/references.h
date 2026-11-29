@@ -235,7 +235,7 @@ typedef struct mjData_ {
   mjtNum*  bvh_aabb_dyn;       // global bounding box (center, size)             (nbvhdynamic x 6)
 
   // AL contact state carried across steps (flag ipc, not in mjtState)
-  mjtNum*  flexvert_lambda;    // flex contact multiplier                        (nflexvert x 1)
+  mjtNum*  flexvert_lambda;    // weighted sum of flex contact multipliers       (nflexvert x 1)
   int*     flexvert_conage;    // flex contact age: <0 loaded, >0 steps since    (nflexvert x 1)
 
   // computed by mj_fwdPosition/mj_tendon
@@ -838,7 +838,6 @@ typedef struct mjModel_ {
   int*      geom_plugin;          // plugin instance id; -1: not in use       (ngeom x 1)
   mjtByte*  geom_sameframe;       // same frame as body (mjtSameframe)        (ngeom x 1)
   mjtBool*  geom_castshadow;      // does geom cast shadows                   (ngeom x 1)
-  mjtNum*   geom_solmix;          // mixing coef for solref/imp in geom pair  (ngeom x 1)
   mjtNum*   geom_solref;          // constraint solver reference: contact     (ngeom x mjNREF)
   mjtNum*   geom_solimp;          // constraint solver impedance: contact     (ngeom x mjNIMP)
   mjtNum*   geom_size;            // geom-specific size parameters            (ngeom x 3)
@@ -884,6 +883,7 @@ typedef struct mjModel_ {
   int*      cam_output;           // output types (mjtCamOut bit flags)       (ncam x 1)
   float*    cam_sensorsize;       // sensor size: length [width, height]      (ncam x 2)
   float*    cam_intrinsic;        // [focal length; principal point]          (ncam x 4)
+  float*    cam_distortion;       // lens distortion coefficients             (ncam x mjNDISTCOEF)
   mjtNum*   cam_user;             // user data                                (ncam x nuser_cam)
 
   // lights
@@ -915,7 +915,6 @@ typedef struct mjModel_ {
   int*      flex_conaffinity;     // flex contact affinity                    (nflex x 1)
   int*      flex_condim;          // contact dimensionality (1, 3, 4, 6)      (nflex x 1)
   int*      flex_priority;        // flex contact priority                    (nflex x 1)
-  mjtNum*   flex_solmix;          // mix coef for solref/imp in contact pair  (nflex x 1)
   mjtNum*   flex_solref;          // constraint solver reference: contact     (nflex x mjNREF)
   mjtNum*   flex_solimp;          // constraint solver impedance: contact     (nflex x mjNIMP)
   mjtNum*   flex_friction;        // friction for (slide, spin, roll)         (nflex x 3)
@@ -2153,7 +2152,6 @@ typedef struct mjsGeom_ {          // geom specification
   int condim;                      // contact dimensionality
   int priority;                    // contact priority
   double friction[3];              // one-sided friction coefficients: slide, roll, spin
-  double solmix;                   // solver mixing for contact pairs
   mjtNum solref[mjNREF];           // solver reference
   mjtNum solimp[mjNIMP];           // solver impedance
   double margin;                   // margin for contact detection
@@ -2228,6 +2226,9 @@ typedef struct mjsCamera_ {        // camera specification
   float principal_length[2];       // principal point (length)
   float principal_pixel[2];        // principal point (pixel)
 
+  // lens distortion
+  float distortion[mjNDISTCOEF];   // lens distortion coefficients
+
   // other
   mjDoubleVec* userdata;           // user data
   mjString* info;                  // message appended to compiler errors
@@ -2269,7 +2270,6 @@ typedef struct mjsFlex_ {          // flex specification
   int condim;                      // contact dimensionality
   int priority;                    // contact priority
   double friction[3];              // one-sided friction coefficients: slide, roll, spin
-  double solmix;                   // solver mixing for contact pairs
   mjtNum solref[mjNREF];           // solver reference
   mjtNum solimp[mjNIMP];           // solver impedance
   double margin;                   // margin for contact detection
@@ -2691,7 +2691,8 @@ typedef enum mjtGeom {            // type of geometric shape
 } mjtGeom;
 typedef enum mjtProjection {      // type of camera projection
   mjPROJ_PERSPECTIVE  = 0,        // perspective
-  mjPROJ_ORTHOGRAPHIC             // orthographic
+  mjPROJ_ORTHOGRAPHIC,            // orthographic
+  mjPROJ_FISHEYE                  // fisheye (Kannala-Brandt)
 } mjtProjection;
 typedef enum mjtCamLight {        // tracking mode for camera and light
   mjCAMLIGHT_FIXED    = 0,        // pos and rot fixed in body

@@ -1418,7 +1418,7 @@ void mjXReader::OneFlexcomp(XMLElement* elem, mjsBody* body, mjsFrame* frame, co
   ReadAttr(elem, "scale", 3, fcomp.scale, text);
   ReadAttr(elem, "mass", 1, &fcomp.mass, text);
   ReadAttr(elem, "inertiabox", 1, &fcomp.inertiabox, text);
-  auto maybe_file = ReadAttrFile(elem, "file", vfs, modelfiledir_);
+  auto maybe_file = ReadAttrFile(elem, "file", vfs, MeshDir());
   if (maybe_file.has_value()) {
     fcomp.file = std::move(maybe_file.value().Str());
   } else {
@@ -1497,7 +1497,6 @@ void mjXReader::OneFlexcomp(XMLElement* elem, mjsBody* body, mjsFrame* frame, co
     ReadAttrInt(cont, "condim", &dflex.condim);
     ReadAttrInt(cont, "priority", &dflex.priority);
     ReadAttr(cont, "friction", 3, dflex.friction, text, false, false);
-    ReadAttr(cont, "solmix", 1, &dflex.solmix, text);
     ReadAttr(cont, "solref", mjNREF, dflex.solref, text, false, false);
     ReadAttr(cont, "solimp", mjNIMP, dflex.solimp, text, false, false);
     ReadAttr(cont, "margin", 1, &dflex.margin, text);

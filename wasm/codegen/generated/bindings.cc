@@ -4353,7 +4353,8 @@ EMSCRIPTEN_BINDINGS(mujoco_bindings) {
     .value("mjPLUGIN_SDF", mjPLUGIN_SDF);
   enum_<mjtProjection>("mjtProjection")
     .value("mjPROJ_PERSPECTIVE", mjPROJ_PERSPECTIVE)
-    .value("mjPROJ_ORTHOGRAPHIC", mjPROJ_ORTHOGRAPHIC);
+    .value("mjPROJ_ORTHOGRAPHIC", mjPROJ_ORTHOGRAPHIC)
+    .value("mjPROJ_FISHEYE", mjPROJ_FISHEYE);
   enum_<mjtRayDataField>("mjtRayDataField")
     .value("mjRAYDATA_DIST", mjRAYDATA_DIST)
     .value("mjRAYDATA_DIR", mjRAYDATA_DIR)
@@ -5000,6 +5001,7 @@ EMSCRIPTEN_BINDINGS(mujoco_bindings) {
     .property("bvh_depth", &MjModel::bvh_depth)
     .property("bvh_nodeid", &MjModel::bvh_nodeid)
     .property("cam_bodyid", &MjModel::cam_bodyid)
+    .property("cam_distortion", &MjModel::cam_distortion)
     .property("cam_fovy", &MjModel::cam_fovy)
     .property("cam_intrinsic", &MjModel::cam_intrinsic)
     .property("cam_ipd", &MjModel::cam_ipd)
@@ -5099,7 +5101,6 @@ EMSCRIPTEN_BINDINGS(mujoco_bindings) {
     .property("flex_shellnum", &MjModel::flex_shellnum)
     .property("flex_size", &MjModel::flex_size)
     .property("flex_solimp", &MjModel::flex_solimp)
-    .property("flex_solmix", &MjModel::flex_solmix)
     .property("flex_solref", &MjModel::flex_solref)
     .property("flex_stiffness", &MjModel::flex_stiffness)
     .property("flex_stiffnessadr", &MjModel::flex_stiffnessadr)
@@ -5144,7 +5145,6 @@ EMSCRIPTEN_BINDINGS(mujoco_bindings) {
     .property("geom_sameframe", &MjModel::geom_sameframe)
     .property("geom_size", &MjModel::geom_size)
     .property("geom_solimp", &MjModel::geom_solimp)
-    .property("geom_solmix", &MjModel::geom_solmix)
     .property("geom_solref", &MjModel::geom_solref)
     .property("geom_surfacevel", &MjModel::geom_surfacevel)
     .property("geom_type", &MjModel::geom_type)
@@ -5788,6 +5788,7 @@ EMSCRIPTEN_BINDINGS(mujoco_bindings) {
     .property("userdata", &MjsBody::userdata, reference());
   emscripten::class_<MjsCamera>("MjsCamera")
     .property("alt", &MjsCamera::alt, reference())
+    .property("distortion", &MjsCamera::distortion)
     .property("element", &MjsCamera::element, reference())
     .property("focal_length", &MjsCamera::focal_length)
     .property("focal_pixel", &MjsCamera::focal_pixel)
@@ -5900,7 +5901,6 @@ EMSCRIPTEN_BINDINGS(mujoco_bindings) {
     .property("shear", &MjsFlex::shear, &MjsFlex::set_shear)
     .property("size", &MjsFlex::size)
     .property("solimp", &MjsFlex::solimp)
-    .property("solmix", &MjsFlex::solmix, &MjsFlex::set_solmix)
     .property("solref", &MjsFlex::solref)
     .property("stressyield", &MjsFlex::stressyield)
     .property("texcoord", &MjsFlex::texcoord, reference())
@@ -5947,7 +5947,6 @@ EMSCRIPTEN_BINDINGS(mujoco_bindings) {
     .property("rgba", &MjsGeom::rgba)
     .property("size", &MjsGeom::size)
     .property("solimp", &MjsGeom::solimp)
-    .property("solmix", &MjsGeom::solmix, &MjsGeom::set_solmix)
     .property("solref", &MjsGeom::solref)
     .property("surfacevel", &MjsGeom::surfacevel)
     .property("type", &MjsGeom::type, &MjsGeom::set_type)
