@@ -28,6 +28,12 @@ from mujoco.mjx.third_party.mujoco_warp._src.types import (
 _FloatArray: TypeAlias = npt.NDArray[np.floating]
 _IntArray: TypeAlias = npt.NDArray[np.integer]
 
+TILE_ROWS: dict[str, int]
+
+@wp.func
+def tile_pixel(
+  rayid_local: int, img_w: int, img_h: int, tile_rows: int
+) -> tuple[int, int, int]: ...
 def texture_pixels(
   mjm: mujoco.MjModel, tex_id: int
 ) -> npt.NDArray[np.uint8]: ...
@@ -95,4 +101,5 @@ def create_render_context(
   splat_adr: _IntArray | None = ...,
   splat_group_id: _IntArray | None = ...,
   deterministic: bool = ...,
+  backend: str = ...,
 ) -> RenderContext: ...

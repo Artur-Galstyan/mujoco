@@ -200,6 +200,7 @@ from mujoco.mjx.third_party.mujoco_warp._src.types import (
 )
 from mujoco.mjx.third_party.mujoco_warp._src.types import DynType as DynType
 from mujoco.mjx.third_party.mujoco_warp._src.types import EnableBit as EnableBit
+from mujoco.mjx.third_party.mujoco_warp._src.types import FricMix as FricMix
 from mujoco.mjx.third_party.mujoco_warp._src.types import GainType as GainType
 from mujoco.mjx.third_party.mujoco_warp._src.types import GeomType as GeomType
 from mujoco.mjx.third_party.mujoco_warp._src.types import (
@@ -221,6 +222,7 @@ from mujoco.mjx.third_party.mujoco_warp._src.types import (
 from mujoco.mjx.third_party.mujoco_warp._src.types import (
   SetConstGroup as SetConstGroup,
 )
+from mujoco.mjx.third_party.mujoco_warp._src.types import SolMix as SolMix
 from mujoco.mjx.third_party.mujoco_warp._src.types import (
   SolverType as SolverType,
 )

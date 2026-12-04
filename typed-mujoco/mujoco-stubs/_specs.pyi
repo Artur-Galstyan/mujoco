@@ -376,7 +376,6 @@ class MjSpec:
       typing.SupportsFloat | typing.SupportsIndex
     ]
     | None = None,
-    solmix: typing.SupportsFloat | typing.SupportsIndex | None = None,
     solref: collections.abc.Sequence[
       typing.SupportsFloat | typing.SupportsIndex
     ]
@@ -449,7 +448,6 @@ class MjSpec:
       condim: int
       priority: int
       friction: list[float]
-      solmix: float
       solref: list[float]
       solimp: list[float]
       margin: float
@@ -1465,6 +1463,10 @@ class MjsBody:
       typing.SupportsFloat | typing.SupportsIndex
     ]
     | None = None,
+    distortion: collections.abc.Sequence[
+      typing.SupportsFloat | typing.SupportsIndex
+    ]
+    | None = None,
     userdata: collections.abc.Sequence[
       typing.SupportsFloat | typing.SupportsIndex
     ]
@@ -1495,6 +1497,7 @@ class MjsBody:
       focal_pixel: list[float]
       principal_length: list[float]
       principal_pixel: list[float]
+      distortion: list[float]
       userdata: list[float]
       info: str
     """
@@ -1582,7 +1585,6 @@ class MjsBody:
       typing.SupportsFloat | typing.SupportsIndex
     ]
     | None = None,
-    solmix: typing.SupportsFloat | typing.SupportsIndex | None = None,
     solref: collections.abc.Sequence[
       typing.SupportsFloat | typing.SupportsIndex
     ]
@@ -1640,7 +1642,6 @@ class MjsBody:
       condim: int
       priority: int
       friction: list[float]
-      solmix: float
       solref: list[float]
       solimp: list[float]
       margin: float
@@ -2186,6 +2187,10 @@ class MjsFrame:
       typing.SupportsFloat | typing.SupportsIndex
     ]
     | None = None,
+    distortion: collections.abc.Sequence[
+      typing.SupportsFloat | typing.SupportsIndex
+    ]
+    | None = None,
     userdata: collections.abc.Sequence[
       typing.SupportsFloat | typing.SupportsIndex
     ]
@@ -2216,6 +2221,7 @@ class MjsFrame:
       focal_pixel: list[float]
       principal_length: list[float]
       principal_pixel: list[float]
+      distortion: list[float]
       userdata: list[float]
       info: str
     """
@@ -2296,7 +2302,6 @@ class MjsFrame:
       typing.SupportsFloat | typing.SupportsIndex
     ]
     | None = None,
-    solmix: typing.SupportsFloat | typing.SupportsIndex | None = None,
     solref: collections.abc.Sequence[
       typing.SupportsFloat | typing.SupportsIndex
     ]
@@ -2354,7 +2359,6 @@ class MjsFrame:
       condim: int
       priority: int
       friction: list[float]
-      solmix: float
       solref: list[float]
       solimp: list[float]
       margin: float
@@ -2783,12 +2787,6 @@ class MjsGeom:
   ]: ...
   @solimp.setter
   def solimp(self, arg1: numpy.typing.ArrayLike) -> None: ...
-  @property
-  def solmix(self) -> float: ...
-  @solmix.setter
-  def solmix(
-    self, arg1: typing.SupportsFloat | typing.SupportsIndex
-  ) -> None: ...
   @property
   def solref(
     self,
@@ -3675,6 +3673,14 @@ class MjsCamera:
   @property
   def compiler(self) -> MjsCompiler: ...
   @property
+  def distortion(
+    self,
+  ) -> typing.Annotated[
+    numpy.typing.NDArray[numpy.float32], '[8, 1]', 'flags.writeable'
+  ]: ...
+  @distortion.setter
+  def distortion(self, arg1: numpy.typing.ArrayLike) -> None: ...
+  @property
   def focal_length(
     self,
   ) -> typing.Annotated[
@@ -3983,12 +3989,6 @@ class MjsFlex:
   ]: ...
   @solimp.setter
   def solimp(self, arg1: numpy.typing.ArrayLike) -> None: ...
-  @property
-  def solmix(self) -> float: ...
-  @solmix.setter
-  def solmix(
-    self, arg1: typing.SupportsFloat | typing.SupportsIndex
-  ) -> None: ...
   @property
   def solref(
     self,
@@ -4893,6 +4893,12 @@ class MjsWrap:
   @property
   def target(self) -> MjsSite | MjsGeom | MjsJoint | None: ...
   @property
+  def turns(self) -> float: ...
+  @turns.setter
+  def turns(
+    self, arg1: typing.SupportsFloat | typing.SupportsIndex
+  ) -> None: ...
+  @property
   def type(self) -> mujoco._enums.mjtWrap: ...
   @type.setter
   def type(self, arg1: typing.SupportsInt | typing.SupportsIndex) -> None: ...
@@ -4936,6 +4942,12 @@ class MjOption:
   def enableflags(self) -> int: ...
   @enableflags.setter
   def enableflags(
+    self, arg1: typing.SupportsInt | typing.SupportsIndex
+  ) -> None: ...
+  @property
+  def fricmix(self) -> int: ...
+  @fricmix.setter
+  def fricmix(
     self, arg1: typing.SupportsInt | typing.SupportsIndex
   ) -> None: ...
   @property
@@ -5060,6 +5072,10 @@ class MjOption:
   def sleep_tolerance(
     self, arg1: typing.SupportsFloat | typing.SupportsIndex
   ) -> None: ...
+  @property
+  def solmix(self) -> int: ...
+  @solmix.setter
+  def solmix(self, arg1: typing.SupportsInt | typing.SupportsIndex) -> None: ...
   @property
   def solver(self) -> int: ...
   @solver.setter

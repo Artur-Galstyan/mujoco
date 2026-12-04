@@ -129,7 +129,7 @@ def rod_edge_director(
   flex_rod_edgenum: wp.array[int],
   flex_rodedge_vert: wp.array[wp.vec2i],
   plastic_in: wp.array[float],
-  xmat_in: wp.array[wp.mat33],
+  xquat_in: wp.array[wp.quat],
   flexvert_xpos_in: wp.array[wp.vec3],
   flex_rod_frame0_loc_in: wp.array[wp.vec3],
   flex_rod_frame0_ref_in: wp.array[wp.vec3],
@@ -149,7 +149,7 @@ def rod_chain_edge_director(
   flex_rod_edgenum: wp.array[int],
   flex_rodedge_vert: wp.array[wp.vec2i],
   plastic_in: wp.array[float],
-  xmat_in: wp.array[wp.mat33],
+  xquat_in: wp.array[wp.quat],
   flexvert_xpos_in: wp.array[wp.vec3],
   flex_rod_frame0_loc_in: wp.array[wp.vec3],
   flex_rod_frame0_ref_in: wp.array[wp.vec3],
@@ -182,7 +182,7 @@ def rod_box_elem(
   flex_elem_rodedge: wp.array[wp.vec2i],
   qpos_in: wp.array[float],
   plastic_in: wp.array[float],
-  xmat_in: wp.array[wp.mat33],
+  xquat_in: wp.array[wp.quat],
   flexvert_xpos_in: wp.array[wp.vec3],
   flex_rod_frame0_loc_in: wp.array[wp.vec3],
   flex_rod_frame0_ref_in: wp.array[wp.vec3],
@@ -267,6 +267,7 @@ def apply_ft(
   ft: wp.array[wp.spatial_vectorf],
   qfrc: wp.array[float],
   flg_add: bool,
+  sparse: bool = ...,
 ) -> None: ...
 def xfrc_accumulate(m: Model, d: Data, qfrc: wp.array[float]) -> None: ...
 @wp.func
@@ -278,7 +279,6 @@ def contact_force_fn(
   contact_efc_address_in: wp.array[int],
   contact_adhesion_in: wp.array[float],
   efc_force_in: wp.array[float],
-  njmax_in: int,
   nacon_in: wp.array[int],
   worldid: int,
   contact_id: int,
@@ -374,7 +374,9 @@ def add_interp_weight(
 def add_interp_point_weights(
   body_weldid: wp.array[int],
   flex_nodebodyid: wp.array[int],
+  flex_cellempty: wp.array[bool],
   coord: wp.vec3,
+  celladr: int,
   scale: float,
   cn: wp.vec3i,
   nstart: int,
@@ -390,10 +392,12 @@ def add_flex_interp_weights(
   flex_dim: wp.array[int],
   flex_interp: wp.array[int],
   flex_cellnum: wp.array[wp.vec3i],
+  flex_celladr: wp.array[int],
   flex_nodeadr: wp.array[int],
   flex_vertadr: wp.array[int],
   flex_elemdataadr: wp.array[int],
   flex_nodebodyid: wp.array[int],
+  flex_cellempty: wp.array[bool],
   flex_elem: wp.array[int],
   flex_vert0: wp.array[wp.vec3],
   flexvert_xpos_in: wp.array[wp.vec3],
@@ -475,6 +479,7 @@ def contact_bodies_and_weights(
   flex_dim: wp.array[int],
   flex_interp: wp.array[int],
   flex_cellnum: wp.array[wp.vec3i],
+  flex_celladr: wp.array[int],
   flex_nodeadr: wp.array[int],
   flex_vertadr: wp.array[int],
   flex_elemadr: wp.array[int],
@@ -482,6 +487,7 @@ def contact_bodies_and_weights(
   flex_elemdataadr: wp.array[int],
   flex_nodebodyid: wp.array[int],
   flex_vertbodyid: wp.array[int],
+  flex_cellempty: wp.array[bool],
   flex_elem: wp.array[int],
   flex_vert0: wp.array[wp.vec3],
   flex_rod_has_twist: wp.array[bool],
@@ -500,3 +506,23 @@ def contact_bodies_and_weights(
   con_pos: wp.vec3,
   worldid: int,
 ) -> tuple[wp.vec4i, wp.vec4]: ...
+@wp.func
+def eff_tendon_possible(
+  opt_disableflags: int,
+  tendon_actuatorid: wp.array[int],
+  tendon_stiffness: wp.array2d[float],
+  tendon_stiffnesspoly: wp.array2d[wp.vec2],
+  tendon_damping: wp.array2d[float],
+  tendon_dampingpoly: wp.array2d[wp.vec2],
+  worldid: int,
+  tenid: int,
+) -> bool: ...
+@wp.func
+def eff_actuator_possible(
+  opt_disableflags: int,
+  actuator_gaintype: wp.array[int],
+  actuator_biastype: wp.array[int],
+  actid: int,
+) -> bool: ...
+@wp.func
+def mul_m_indices(entry: wp.uint64) -> tuple[int, int]: ...

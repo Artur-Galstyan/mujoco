@@ -49,7 +49,13 @@ def fwd_kinematics(m: Model, d: Data) -> None:
 def fwd_position(m: Model, d: Data, factorize: bool = ...) -> None:
   """Position-dependent computations."""
 
-def fwd_velocity(m: Model, d: Data) -> None:
+def needs_eq_com_vel(m: Model) -> bool: ...
+def fwd_velocity(
+  m: Model,
+  d: Data,
+  cfrc_int_in: wp.array[wp.spatial_vectorf] | None = ...,
+  skip_com_vel: bool = ...,
+) -> None:
   """Velocity-dependent computations."""
 
 def fwd_actuation(m: Model, d: Data) -> None:

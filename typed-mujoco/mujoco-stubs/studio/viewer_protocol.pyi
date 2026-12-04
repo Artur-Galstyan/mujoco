@@ -38,6 +38,7 @@ class ViewerConfig:
   height: int = 800
   gfx: str = ''
   http_port: int = 0
+  private: bool = False
   open_browser: bool = False
   hot_reload: str = ''
 

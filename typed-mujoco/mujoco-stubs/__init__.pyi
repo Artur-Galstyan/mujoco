@@ -61,6 +61,7 @@ from mujoco._constants import mjMINIMP as mjMINIMP
 from mujoco._constants import mjMINMU as mjMINMU
 from mujoco._constants import mjMINVAL as mjMINVAL
 from mujoco._constants import mjNBIAS as mjNBIAS
+from mujoco._constants import mjNDISTCOEF as mjNDISTCOEF
 from mujoco._constants import mjNDYN as mjNDYN
 from mujoco._constants import mjNEQDATA as mjNEQDATA
 from mujoco._constants import mjNFLUID as mjNFLUID
@@ -117,6 +118,7 @@ from mujoco._enums import mjtFont as mjtFont
 from mujoco._enums import mjtFontScale as mjtFontScale
 from mujoco._enums import mjtFrame as mjtFrame
 from mujoco._enums import mjtFramebuffer as mjtFramebuffer
+from mujoco._enums import mjtFricMix as mjtFricMix
 from mujoco._enums import mjtGain as mjtGain
 from mujoco._enums import mjtGeom as mjtGeom
 from mujoco._enums import mjtGeomInertia as mjtGeomInertia
@@ -151,6 +153,7 @@ from mujoco._enums import mjtSection as mjtSection
 from mujoco._enums import mjtSensor as mjtSensor
 from mujoco._enums import mjtSleepPolicy as mjtSleepPolicy
 from mujoco._enums import mjtSleepState as mjtSleepState
+from mujoco._enums import mjtSolMix as mjtSolMix
 from mujoco._enums import mjtSolver as mjtSolver
 from mujoco._enums import mjtStage as mjtStage
 from mujoco._enums import mjtState as mjtState
@@ -377,6 +380,7 @@ from mujoco._functions import mju_normalize3 as mju_normalize3
 from mujoco._functions import mju_normalize4 as mju_normalize4
 from mujoco._functions import mju_printMat as mju_printMat
 from mujoco._functions import mju_printMatSparse as mju_printMatSparse
+from mujoco._functions import mju_QP as mju_QP
 from mujoco._functions import mju_quat2Mat as mju_quat2Mat
 from mujoco._functions import mju_quat2Vel as mju_quat2Vel
 from mujoco._functions import mju_quatIntegrate as mju_quatIntegrate

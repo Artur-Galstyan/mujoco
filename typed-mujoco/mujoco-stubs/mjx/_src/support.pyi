@@ -91,6 +91,25 @@ def wrap_inside(
   tolerance: float,
   z_init: float,
 ) -> tuple[jax.Array, jax.Array]: ...
+def wrap_spool_circle(
+  d: jax.Array, wind: jax.Array, rad: jax.Array
+) -> tuple[jax.Array, jax.Array]: ...
+def wrap_spool(
+  x0: jax.Array,
+  x1: jax.Array,
+  xpos: jax.Array,
+  xmat: jax.Array,
+  size: jax.Array,
+  wind: jax.Array,
+) -> tuple[jax.Array, jax.Array, jax.Array]: ...
+def wrap_chain(
+  end: jax.Array,
+  center: jax.Array,
+  radius: jax.Array,
+  side: jax.Array,
+  start_circle: tuple[jax.Array, jax.Array] | None = ...,
+  poly0: jax.Array | None = ...,
+) -> tuple[jax.Array, ...]: ...
 def wrap(
   x0: jax.Array,
   x1: jax.Array,
@@ -127,3 +146,4 @@ def muscle_dynamics_timescale(
 def muscle_dynamics(
   ctrl: jax.Array, act: jax.Array, prm: jax.Array
 ) -> jax.Array: ...
+def sync_warp_xmat(d: Data) -> Data: ...

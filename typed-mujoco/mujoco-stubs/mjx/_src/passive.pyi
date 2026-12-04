@@ -14,6 +14,13 @@
 # ==============================================================================
 """Passive forces."""
 
+import jax
+import numpy as np
+
 from mujoco.mjx._src.types import Data, Model
 
 def passive(m: Model, d: Data) -> Data: ...
+def cable_tension(
+  x: jax.Array, s: jax.Array, dmp: jax.Array
+) -> tuple[jax.Array, jax.Array]: ...
+def cable(m: Model, d: Data) -> tuple[jax.Array, jax.Array, np.ndarray]: ...

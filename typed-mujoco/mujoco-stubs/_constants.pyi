@@ -34,6 +34,7 @@ __all__: list[str] = [
   'mjMINMU',
   'mjMINVAL',
   'mjNBIAS',
+  'mjNDISTCOEF',
   'mjNDYN',
   'mjNEQDATA',
   'mjNFLUID',
@@ -92,6 +93,7 @@ mjMINIMP: float = 0.0001
 mjMINMU: float = 1e-05
 mjMINVAL: float = 1e-15
 mjNBIAS: int = 10
+mjNDISTCOEF: int = 8
 mjNDYN: int = 10
 mjNEQDATA: int = 12
 mjNFLUID: int = 12

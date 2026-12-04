@@ -42,7 +42,7 @@ jobs:
           uv venv --python 3.13 .venv
           source .venv/bin/activate
           if [[ '${{ matrix.runtime }}' == 'baseline' ]]; then
-            uv pip install 'mujoco[sysid,usd]==4.0.1' 'mujoco-mjx[warp]==4.0.1'
+            uv pip install 'mujoco[sysid,usd]==4.1.0' 'mujoco-mjx[warp]==4.1.0'
           fi
           uv pip install typed-mujoco/dist/*.whl
           if [[ '${{ matrix.runtime }}' == 'latest' ]]; then

@@ -29,6 +29,9 @@ class WebViewer(viewer_protocol.Viewer):
     extra_geoms: list[mujoco.MjvGeom] | None = None,
   ) -> None: ...
   @property
+  def host(self) -> str:
+    """Address bound by this viewer (a loopback address when private)."""
+  @property
   def port(self) -> int:
     """Public HTTP/WebSocket port bound by this viewer."""
   def prepare_next_frame(self) -> bool:

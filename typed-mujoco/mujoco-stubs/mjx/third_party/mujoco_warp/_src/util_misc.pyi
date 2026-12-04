@@ -108,10 +108,19 @@ def lugre_stribeck(
 ) -> float: ...
 @wp.func
 def unpack_servo_inputs(
-  ctrl_in: wp.array[float], worldid: int, uadr: int, spec: int, u_first: float
+  actuator_ctrllimited: wp.array[bool],
+  actuator_ctrlrange: wp.array2d[wp.vec2],
+  ctrl_in: wp.array[float],
+  worldid: int,
+  uadr: int,
+  spec: int,
+  u_first: float,
+  dsbl_clampctrl: int,
 ) -> wp.vec4: ...
 @wp.func
 def dcmotor_voltage(
+  actuator_ctrllimited: wp.array[bool],
+  actuator_ctrlrange: wp.array2d[wp.vec2],
   ctrl_in: wp.array[float],
   worldid: int,
   uadr: int,
@@ -121,6 +130,7 @@ def dcmotor_voltage(
   velocity: float,
   x_I: float,
   gainprm: types.vec10,
+  dsbl_clampctrl: int,
 ) -> float: ...
 @wp.func
 def inside_geom(
@@ -203,3 +213,63 @@ def tendon_armature_total(
   worldid: int,
   tenid: int,
 ) -> float: ...
+@wp.func
+def wrap_chain(
+  end: wp.vec4,
+  m: int,
+  circle: wp.array[wp.vec3],
+  poly: wp.array[wp.vec2],
+  r0: float,
+  o0: int,
+  pre_out: wp.array[float],
+  orient_out: wp.array[int],
+  node_out: wp.array[wp.vec2i],
+  tan_out: wp.array[wp.vec4],
+  best_out: wp.array[float],
+  arg_out: wp.array[int],
+  path_out: wp.array[wp.vec2i],
+) -> int: ...
+@wp.func
+def chain_piece(
+  end: wp.vec4,
+  m: int,
+  circle: wp.array[wp.vec3],
+  poly: wp.array[wp.vec2],
+  pre: wp.array[float],
+  path: wp.array[wp.vec2i],
+  q: int,
+  prev: wp.vec4,
+  r0: float,
+) -> tuple[wp.vec4, wp.vec2, float]: ...
+@wp.func
+def wrap_spool(
+  x0: wp.vec3,
+  x1: wp.vec3,
+  pos: wp.vec3,
+  mat: wp.mat33,
+  radius: float,
+  wind: float,
+) -> tuple[float, wp.vec3, wp.vec3]: ...
+@wp.func
+def clamp_ctrl(
+  actuator_ctrllimited: wp.array[bool],
+  actuator_ctrlrange: wp.array2d[wp.vec2],
+  ctrl_in: wp.array2d[float],
+  worldid: int,
+  adr: int,
+  dsbl_clampctrl: int,
+) -> float: ...
+@wp.func
+def tendon_cable(
+  tendon_type: int,
+  lower: float,
+  upper: float,
+  length: float,
+  velocity: float,
+  stiffness: float,
+  spoly: wp.vec2,
+  damping: float,
+  dpoly: wp.vec2,
+  dsbl_spring: bool,
+  dsbl_damper: bool,
+) -> tuple[bool, float, float, float, float, float]: ...

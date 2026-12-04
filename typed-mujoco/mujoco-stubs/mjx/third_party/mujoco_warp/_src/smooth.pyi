@@ -19,9 +19,30 @@ import warp as wp
 from mujoco.mjx.third_party.mujoco_warp._src.types import (
   Data,
   Model,
+  vec10,
 )
 
+WORLD_SUM_CHUNK: int
+WORLD_SUM_BLOCK: int
+
 def kinematics(m: Model, d: Data) -> None: ...
+def kinematics1(m: Model, d: Data) -> None:
+  """Computes body poses and joint anchors and axes."""
+
+def kinematics2(m: Model, d: Data) -> None:
+  """Computes global body inertial frames, geoms, and sites from body poses."""
+
+@wp.func
+def inert_com(
+  mass: float, inertia: wp.vec3, rotation: wp.mat33, offset: wp.vec3
+) -> vec10: ...
+def copy_M_awake(
+  m: Model,
+  d: Data,
+  M_out: wp.array2d[float],
+  M_in: wp.array2d[float] | None = ...,
+) -> None: ...
+def inv_m(m: Model, d: Data, Minv: wp.array2d[float]) -> None: ...
 def flex(m: Model, d: Data) -> None: ...
 def com_pos(m: Model, d: Data) -> None:
   """Computes subtree center of mass positions."""
@@ -36,7 +57,12 @@ def tendon_armature(m: Model, d: Data) -> None:
 def factor_m(m: Model, d: Data) -> None:
   """Factorization of inertia-like matrix M, assumed spd."""
 
-def rne(m: Model, d: Data, flg_acc: bool = ...) -> None:
+def rne(
+  m: Model,
+  d: Data,
+  flg_acc: bool = ...,
+  cfrc_int_in: wp.array[wp.spatial_vectorf] | None = ...,
+) -> None:
   """Computes inverse dynamics using the recursive Newton-Euler algorithm."""
 
 @wp.func
@@ -80,6 +106,7 @@ def factor_solve_i(
   D: wp.array[float],
   x: wp.array[float],
   y: wp.array[float],
+  store_factor: bool = ...,
 ) -> None:
   """Factorizes and solves the inertia-like linear system."""
 

@@ -32,6 +32,7 @@ MIN_EPATOL: float
 FACE_TOL: float
 EDGE_TOL: float
 INTERSECT_TOL: float
+EPA_WITNESS_TOL: float
 
 class GJKResult:
   separated: bool
@@ -90,6 +91,7 @@ def multicontact(
   idx2: wp.array[int],
   n1: wp.array[wp.vec3],
   n2: wp.array[wp.vec3],
+  edge: wp.array[wp.vec3],
   endvert: wp.array[wp.vec3],
   face1: wp.array[wp.vec3],
   face2: wp.array[wp.vec3],
@@ -98,6 +100,7 @@ def multicontact(
   epa_face: int,
   x1: wp.vec3,
   x2: wp.vec3,
+  dist: float,
   geom1: Geom,
   geom2: Geom,
   geomtype1: int,

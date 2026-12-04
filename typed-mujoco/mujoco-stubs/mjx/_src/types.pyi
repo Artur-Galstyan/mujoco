@@ -116,6 +116,19 @@ class ConeType(enum.IntEnum):
   PYRAMIDAL = 0
   ELLIPTIC = 1
 
+class FricMix(enum.IntEnum):
+  """Friction mixing mode for equal-priority contacts."""
+
+  MAX = 0
+  GEOMETRIC = 1
+  MIN = 2
+
+class SolMix(enum.IntEnum):
+  """Solver parameter mixing rule for equal-priority contact pairs."""
+
+  AVERAGE = 0
+  SERIES = 1
+
 class JacobianType(enum.IntEnum):
   """Type of constraint Jacobian."""
 
@@ -151,6 +164,7 @@ class WrapType(enum.IntEnum):
   SITE = 3
   SPHERE = 4
   CYLINDER = 5
+  SPOOL = 6
 
 class TrnType(enum.IntEnum):
   """Type of actuator transmission."""
@@ -288,11 +302,13 @@ class Option(PyTreeNode):
   wind: jax.Array
   jacobian: JacobianType
   cone: ConeType
+  fricmix: FricMix
   disableflags: DisableBit
   enableflags: int
   integrator: IntegratorType
   solver: SolverType
   timestep: jax.Array
+  solmix: SolMix
   _impl: OptionJAX | mjxw_types.OptionWarp
 
 class ModelCPP(PyTreeNode):
@@ -314,6 +330,7 @@ class ModelJAX(PyTreeNode):
   geom_rbound_hfield: npt.NDArray[np.float64]
   mesh_convex: tuple[ConvexMesh, ...]
   tendon_hasfrictionloss: npt.NDArray[np.bool_]
+  tendon_iscable: npt.NDArray[np.bool_]
   wrap_inside_maxiter: int
   wrap_inside_tolerance: float
   wrap_inside_z_init: float

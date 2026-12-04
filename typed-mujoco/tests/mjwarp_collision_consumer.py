@@ -54,7 +54,7 @@ def collision_pipeline(m: Model, d: Data) -> None:
   assert_type(collision_driver.sap_broadphase(m, d, ctx), None)
   assert_type(collision_driver.nxn_broadphase(m, d, ctx, d.body_awake), None)
   assert_type(collision_driver.collision(m, d), None)
-  assert_type(collision_driver.collision(m, d, d.body_awake), None)
+  assert_type(collision_driver.collision(m, d, ctx, d.body_awake), None)
   assert_type(
     collision_driver.MJ_COLLISION_TABLE,
     dict[tuple[GeomType, GeomType], CollisionType],

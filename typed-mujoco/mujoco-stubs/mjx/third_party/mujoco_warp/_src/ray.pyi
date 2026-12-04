@@ -27,6 +27,30 @@ RAY_TOL_REL: float
 RAY_TOL_ABS: float
 
 @wp.func
+def ray_eliminate(
+  body_weldid: wp.array[int],
+  geom_bodyid: wp.array[int],
+  geom_matid: wp.array[int],
+  geom_group: wp.array[int],
+  geom_rgba: wp.array[wp.vec4],
+  mat_rgba: wp.array[wp.vec4],
+  geomid: int,
+  geomgroup: vec6,
+  flg_static: bool,
+  bodyexclude: int,
+) -> bool: ...
+def make_ray_primitive(
+  geom_ray_types: tuple[int, ...] = ...,
+) -> wp.Function: ...
+@wp.func
+def geom_color(
+  geom_matid: wp.array2d[int],
+  geom_rgba: wp.array2d[wp.vec4],
+  mat_rgba: wp.array2d[wp.vec4],
+  worldid: int,
+  geom_id: int,
+) -> tuple[wp.vec4, int]: ...
+@wp.func
 def ray_plane(
   pos: wp.vec3, mat: wp.mat33, size: wp.vec3, pnt: wp.vec3, vec: wp.vec3
 ) -> tuple[float, wp.vec3]: ...

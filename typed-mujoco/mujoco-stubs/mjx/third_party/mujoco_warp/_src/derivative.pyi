@@ -14,6 +14,8 @@
 # ==============================================================================
 """Analytic derivatives of smooth forces and the effective metric."""
 
+from typing import Any
+
 import warp as wp
 
 from mujoco.mjx.third_party.mujoco_warp._src.passive import (
@@ -25,12 +27,18 @@ from mujoco.mjx.third_party.mujoco_warp._src.types import (
   Model,
 )
 
+zero_sleeping_dofs: wp.Kernel
+
 deriv_rne_cvel_cdof_dot: wp.Kernel
 
 deriv_rne_cacc_cfrcbody_forward: wp.Kernel
 
-def deriv_rne_cfrcbody_backward(deterministic: bool = ...) -> wp.Kernel: ...
-def deriv_rne_body2jnt_sparse(deterministic: bool = ...) -> wp.Kernel: ...
+def deriv_rne_cfrcbody_backward(
+  enable_sleep: bool = ..., deterministic: bool = ...
+) -> wp.Kernel: ...
+def deriv_rne_body2jnt_sparse(
+  enable_sleep: bool = ..., deterministic: bool = ...
+) -> wp.Kernel: ...
 def deriv_rne_vel(m: Model, d: Data, out: wp.array[float]) -> None:
   """Compute RNE velocity derivatives and add to the output."""
 
@@ -61,7 +69,10 @@ def eff_mul_m(
   """Multiplies vector by effective metric M_hat = M + h*D + h^2*K."""
 
 def eff_prec_fold(
-  m: Model, d: Data, tw_diag: wp.array[float] | None = ...
+  m: Model,
+  d: Data,
+  tw_diag: wp.array[float] | None = ...,
+  efm_con: tuple[Any, ...] | None = ...,
 ) -> None: ...
 def eff_prec(
   m: Model,
@@ -70,6 +81,8 @@ def eff_prec(
   vec: wp.array[float],
   x_scratch: wp.array[float] | None = ...,
   tw_diag: wp.array[float] | None = ...,
+  skip: wp.array[bool] | None = ...,
+  chol_scratch: wp.array[float] | None = ...,
 ) -> None: ...
 def eff_solve(
   m: Model, d: Data, qacc: wp.array[float], qfrc: wp.array[float] | None = ...

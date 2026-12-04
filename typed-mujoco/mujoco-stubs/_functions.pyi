@@ -161,6 +161,7 @@ __all__: list[str] = [
   'mjd_transitionFD',
   'mju_Halton',
   'mju_L1',
+  'mju_QP',
   'mju_add',
   'mju_add3',
   'mju_addScl',
@@ -1580,6 +1581,33 @@ def mju_L1(
 ) -> float:
   """
   Return L1 norm: sum(abs(vec)).
+  """
+
+def mju_QP(
+  res: numpy.typing.NDArray[numpy.float32]
+  | numpy.typing.NDArray[numpy.float64],
+  dual: numpy.typing.NDArray[numpy.float32]
+  | numpy.typing.NDArray[numpy.float64]
+  | None,
+  active: typing.Annotated[
+    numpy.typing.NDArray[numpy.int32], '[m, 1]', 'flags.writeable'
+  ]
+  | None,
+  work: numpy.typing.NDArray[numpy.float32]
+  | numpy.typing.NDArray[numpy.float64]
+  | None,
+  H: numpy.typing.ArrayLike,
+  g: numpy.typing.ArrayLike,
+  lower: numpy.typing.ArrayLike | None,
+  upper: numpy.typing.ArrayLike | None,
+  A: numpy.typing.ArrayLike | None,
+  alower: numpy.typing.ArrayLike | None,
+  aupper: numpy.typing.ArrayLike | None,
+  threshold: numpy.typing.ArrayLike | None,
+  compliance: numpy.typing.ArrayLike | None,
+) -> int:
+  """
+  minimize 0.5*x'*H*x + x'*g  s.t. lower <= x <= upper, alower <= A*x <= aupper   inputs:     n           - number of variables     m           - number of rows of A     H           - PSD matrix                n*n     g           - bias vector               n     lower       - lower bounds on x         n     upper       - upper bounds on x         n     A           - constraint matrix         m*n     alower      - lower bounds on A*x       m     aupper      - upper bounds on A*x       m     threshold   - multiplier thresholds     n+m     compliance  - constraint compliances    n+m     active      - active set warmstart      n+m   return value:     number of active constraints, or     -1: H is not PSD, -2: infeasible, -3: unbounded, -4: iteration limit   outputs (required):     res         - solution                  n   outputs (optional):     dual        - constraint multipliers    n+m     active      - constraint states         n+m   notes:     constraints are the n bounds on x followed by the m rows of A     a bound with absolute value mjMAXVAL or larger is ignored, equal bounds are an equality     a positive multiplier corresponds to an upper bound, a negative one to a lower bound     constraint states are 0: inactive, +-1: holds at upper/lower bound, +-2: yields     a constraint with positive compliance is soft: it holds while the absolute value of     its multiplier is below threshold, and is then violated by compliance*(|dual|-threshold)     nonzero values of active are used to warmstart the solver     only the lower triangle of H is read     a singular H is handled with proximal iterations, H = 0 is a linear program     work (if given) must have allocated size n*n + (n+m)*(2*n+m+13)
   """
 
 def mju_add(

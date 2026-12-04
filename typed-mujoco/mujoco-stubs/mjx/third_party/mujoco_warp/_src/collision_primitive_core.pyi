@@ -20,9 +20,7 @@ from typing import overload
 import warp as wp
 
 from mujoco.mjx.third_party.mujoco_warp._src.types import (
-  mat53,
   mat113,
-  vec5,
   vec11,
 )
 
@@ -142,7 +140,7 @@ def plane_cylinder(
   plane_normal: wp.vec3,
   plane_pos: wp.vec3,
   cylinder_center: wp.vec3,
-  cylinder_axis: wp.vec3,
+  cylinder_mat: wp.mat33,
   cylinder_radius: float,
   cylinder_half_height: float,
 ) -> tuple[wp.vec4, mat43f, wp.vec3]: ...
@@ -208,7 +206,11 @@ def capsule_triangle(
   t3: wp.vec3,
   tri_radius: float,
   margin: float,
-) -> tuple[vec5, mat53, mat53]: ...
+  nbr_mask: int,
+  nbr0: wp.vec3,
+  nbr1: wp.vec3,
+  nbr2: wp.vec3,
+) -> tuple[int, vec8f, mat83f, mat83f]: ...
 @wp.func
 def cylinder_triangle(
   cylinder_pos: wp.vec3,

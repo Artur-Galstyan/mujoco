@@ -14,6 +14,8 @@
 # ==============================================================================
 """Constraint solvers (CG, Newton) and no-slip post-processing."""
 
+import warp as wp
+
 from mujoco.mjx.third_party.mujoco_warp._src.types import (
   Data,
   InverseContext,
@@ -38,3 +40,18 @@ def solve_compact(m: Model, d: Data) -> None:
 
 def noslip(m: Model, d: Data) -> None:
   """Noslip solver: projected Gauss-Seidel over the frictional constraints."""
+
+def create_solver_context(
+  m: Model,
+  d: Data,
+  inplace_cholesky: bool = ...,
+  dense_hessian: bool = ...,
+) -> SolverContext: ...
+def launch_inertia_scale(
+  m: Model,
+  M: wp.array2d[float],
+  inertia_scale: wp.array[float],
+  d: Data | None = ...,
+) -> None: ...
+def use_eff_solve_newton(m: Model, d: Data) -> bool: ...
+def eff_solve_newton(m: Model, d: Data, qacc: wp.array2d[float]) -> None: ...

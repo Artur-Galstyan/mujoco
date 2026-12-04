@@ -72,7 +72,7 @@ def studio_native(model: mujoco.MjModel, data: mujoco.MjData) -> None:
   ux.reset_history(history, state, model, data)
   assert_type(ux.get_console_lines(), list[str])
   assert_type(ux.get_console_counts().errors, int)
-  assert_type(ux.console_status_gui(False), bool)
+  assert_type(ux.status_bar_gui('status', False), bool)
   assert_type(ux.add_console_message(1, 'message'), None)
   ux.simulation_gui(
     model,

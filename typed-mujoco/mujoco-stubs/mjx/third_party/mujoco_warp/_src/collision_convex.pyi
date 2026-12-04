@@ -74,3 +74,9 @@ def convex_narrowphase(
   ctx: CollisionContext,
   collision_table: list[tuple[GeomType, GeomType]],
 ) -> None: ...
+def prepare_convex_context(
+  m: Model,
+  d: Data,
+  ctx: CollisionContext,
+  collision_table: list[tuple[GeomType, GeomType]],
+) -> None: ...

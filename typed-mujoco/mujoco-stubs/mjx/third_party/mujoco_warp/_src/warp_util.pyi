@@ -19,6 +19,8 @@ from collections.abc import Callable
 from types import TracebackType
 from typing import ParamSpec, Self, TypeAlias, TypeVar
 
+import warp as wp
+
 _P = ParamSpec('_P')
 _R = TypeVar('_R')
 
@@ -43,3 +45,11 @@ class EventTracer:
 def event_scope(fn: Callable[_P, _R], name: str = ...) -> Callable[_P, _R]: ...
 def cache_kernel(func: Callable[_P, _R]) -> Callable[_P, _R]: ...
 def check_toolkit_driver() -> None: ...
+def side_stream(device: wp.Device) -> wp.Stream | None: ...
+def efc_threads_per_world(
+  nworld: int,
+  njmax: int,
+  device: wp.Device,
+  kernel: wp.Kernel,
+  num_waves: int = ...,
+) -> int: ...

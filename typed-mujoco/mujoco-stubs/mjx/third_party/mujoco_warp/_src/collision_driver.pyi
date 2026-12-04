@@ -34,13 +34,24 @@ def sap_broadphase(
   d: Data,
   ctx: CollisionContext,
   awake_prev: wp.array[int] | None = ...,
+  woke: wp.array[int] | None = ...,
 ) -> None: ...
 def nxn_broadphase(
   m: Model,
   d: Data,
   ctx: CollisionContext,
   awake_prev: wp.array[int] | None = ...,
+  woke: wp.array[int] | None = ...,
 ) -> None: ...
 def collision(
-  m: Model, d: Data, awake_prev: wp.array[int] | None = ...
+  m: Model,
+  d: Data,
+  ctx: CollisionContext | None = ...,
+  awake_prev: wp.array[int] | None = ...,
+  woke: wp.array[int] | None = ...,
+  sort_contacts: bool = ...,
 ) -> None: ...
+def copy_body_awake_if_woke(
+  m: Model, d: Data, woke: wp.array[int], awake_prev: wp.array[int]
+) -> None: ...
+def prepare_collision_context(m: Model, d: Data) -> CollisionContext: ...
