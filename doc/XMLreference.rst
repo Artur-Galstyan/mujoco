@@ -545,6 +545,33 @@ adjust it properly through the XML.
    <https://github.com/google-deepmind/mujoco/blob/main/test/engine/testdata/actuation/actuator_group_disable.xml>`__
    and associated screen-capture on the right.
 
+.. _option-fricmix:
+
+:at:`fricmix`: :at-val:`[max, geometric, min], "max"`
+   Rule used to combine the friction coefficients of two colliding elements (geoms or flexes) with equal
+   :at:`priority`:
+
+   - :at-val:`max`: element-wise maximum :math:`\max(f_1, f_2)` (default).
+   - :at-val:`geometric`: element-wise geometric mean :math:`\sqrt{f_1 f_2}`.
+   - :at-val:`min`: element-wise minimum :math:`\min(f_1, f_2)`.
+
+   See :ref:`Contact parameters <CContact>`.
+
+.. _option-solmix:
+
+:at:`solmix`: :at-val:`[average, series], "average"`
+   Rule used to combine the :at:`solref` and :at:`solimp` parameters of two colliding elements (geoms or flexes) with
+   equal :at:`priority` (and compiled :ref:`pair <contact-pair>` elements whose :at:`solref` or :at:`solimp` is left
+   undefined); see :ref:`Contact parameters <solmixing>` for full mathematical details:
+
+   - :at-val:`average`: legacy element-wise arithmetic average for standard :at:`solref` and :at:`solimp`, and
+     element-wise minimum for direct or mixed-format :at:`solref` (default).
+   - :at-val:`series`: viscoelastic series compliance (softer surface dominates). Unifies standard and direct
+     :at:`solref` in :math:`(k, b)` space, combines stiffness via the harmonic mean, weights the damping ratio by each
+     surface's share of strain energy, averages deformation compliance :math:`R` (equivalently the *harmonic* mean of
+     :math:`d_0, d_\mathrm{w}`, preserving smooth :math:`d_0 = 0` contact onset), and averages the sigmoid shape
+     parameters (:math:`\text{width}`, :math:`\text{midpoint}`, :math:`\text{power}`) arithmetically.
+
 .. _option-flag:
 
 :el-prefix:`option/` |-| **flag** |?|
@@ -767,19 +794,29 @@ from its default.
    that no :ref:`state specification<mjtState>` covers, so :ref:`mj_getState` and :ref:`mj_setState` do not capture
    its full state and exact replay from a saved state is not supported. The mode solves its subproblems with a primal
    solver (``Newton`` by default, or ``CG``), so :ref:`solver<option-solver>` cannot be ``PGS``, and it cannot be
-   combined with the ``fwdinv`` or ``sleep`` flags. It applies model-wide: every flex the mode supports has its contact
-   solved this way. Contacts between two supported flexes, and between a supported flex and a static plane, sphere,
-   capsule, box or mesh, are resolved by the mode and the collision pipeline does not generate them; contacts with
-   moving bodies and with the other geom types keep their constraint rows. Pairs with combined ``condim >= 3`` carry
+   combined with the ``fwdinv`` or ``sleep`` flags. It applies model-wide: every supported flex (``dim="2"`` vertex or
+   interpolated flexes, interpolated ``dim="3"`` flexes via their boundary shell, and positive-radius circular
+   ``dim="1"`` flexes) has its contact solved this way, while non-interpolated ``dim="3"``, zero-radius 1D, and
+   box-section 1D flexes stay native. Contacts between two supported flexes, and between a supported flex and a static
+   plane, sphere, capsule, box or mesh (plus static cylinders and ellipsoids for ``dim >= 2``), are resolved by the mode
+   and the collision pipeline does not generate them; contacts with moving bodies and with the other geom types keep
+   their constraint rows. Pairs with combined ``condim >= 3`` carry
    isotropic lagged Coulomb sliding friction using the pair's first ``friction`` coefficient (regularized below
-   ``1e-3`` m/s and evaluated from the normal load and slip velocity at the start of the step); ``condim="1"`` keeps a
-   pair frictionless, and torsional and rolling friction are not modelled.
-   The usual collision filtering applies to the pairs the mode resolves: none with the ``contact`` flag disabled, the
+   ``1e-3`` m/s and evaluated from the normal load and slip velocity at the start of the step); on circular 1D DER
+   rods this sliding friction also couples into the rod's explicit axial twist DOFs. ``condim="1"`` keeps a pair
+   frictionless, and torsional and rolling contact friction (``condim="4"`` / ``"6"``) are not modelled. The usual
+   collision filtering applies to the pairs the mode resolves: none with the ``contact`` flag disabled, the
    contype/conaffinity rule of contact :ref:`selection<coSelection>` between a flex and a geom or between two flexes,
-   and each flex's ``selfcollide`` for its self-contact. A pinned flex vertex may ride a static body or a body reached
-   through slide joints only, whose points move on the straight segments the mode sweeps; a hinge, ball or free joint
-   on that chain is an error. The mode assumes metre-scale models with millimetre-thick flexes: its detection band, rest
-   gap between flex surfaces and convergence speed are fixed at 3 mm, 1 mm and 0.05 m/s.
+   and each flex's ``selfcollide`` for its self-contact (for interpolated flexes, vertices in the same or neighboring
+   lattice cells are excluded, matching the native pipeline). For self-colliding 1D flexes, rest edge lengths should be
+   at least ``2 * radius`` (shorter segments start with non-adjacent edges inside the physical standoff and trigger a
+   compile warning). For non-interpolated 1D and 2D flexes, free vertices cannot sit under a jointed body, and pinned
+   vertices may ride a static body or a body reached through slide joints only; for interpolated flexes, lattice nodes
+   (free or pinned) may ride a static body or a body reached through slide joints only. In all cases, points move on the
+   straight segments the mode sweeps; a hinge, ball or free joint on that chain is an error. The mode assumes
+   metre-scale models with millimetre-thick flexes: its detection band and convergence speed are fixed at 3 mm and
+   0.05 m/s, and its rest standoff is capped at 1 mm for ``dim >= 2`` flexes while pairs involving a 1D flex use the
+   flex's physical radius.
    Contact is passive under this flag whatever :ref:`passive<flex-contact-passive>` says, since the flag replaces
    the penalty form of passive contact — the same contact law with the multiplier held at zero — with the
    augmented-Lagrangian solve, rather than returning any flex to the constraint solver. Flex contact is solved by a
@@ -788,10 +825,10 @@ from its default.
    multipliers are updated between solves, re-linearizing contact at trial positions, and every committed position
    update is verified intersection-free by continuous collision detection, so flex contact cannot tunnel. Rigid bodies
    are carried through the same position-level step with their contacts kept in the constraint solver, and a model
-   without 2D flexes takes that step as well. Supported for dim-2 flexes: a flex with edge equality constraints keeps
-   its elasticity in the constraint solver, while :ref:`elastic2d<flex-elasticity-elastic2d>` elasticity is integrated
-   implicitly through the effective metric.
-   Under this flag the constraint stage of :ref:`mj_forward` is skipped for a model with a 2D flex: after
+   without supported flexes takes that step as well. Supported for dim-2 flexes: a flex with edge equality constraints
+   keeps its elasticity in the constraint solver, while :ref:`elastic2d<flex-elasticity-elastic2d>` elasticity is
+   integrated implicitly through the effective metric.
+   Under this flag the constraint stage of :ref:`mj_forward` is skipped for a model with a supported flex: after
    :ref:`mj_forward`, ``mjData.qacc`` holds the free-flight acceleration and the acceleration-stage sensors are
    computed from it. The step recomputes those sensors from its own acceleration and constraint force before it
    commits, so after :ref:`mj_step` they read as under the plain ``discrete`` integrator; a user or plugin sensor
@@ -2378,8 +2415,8 @@ defined. Its body name is automatically defined as "world".
    - **Kinematic root**: The body's parent is either the world body or a static body.
    - **Leaf body**: The body is a leaf node in the kinematic tree (it has no child bodies).
    - **Origin-centered joints**: All joints belonging to this body must reside at the body's origin.
-   - **Aligned joint axes**: Any hinge or slide joint axes must be aligned with the local coordinate axes, and at most
-     one joint with rotational degrees of freedom (hinge or ball) is permitted.
+   - **Aligned joint axes**: Any hinge or slide joint axes must be aligned with the local coordinate axes, slide joints
+     must not share an axis, and at most one joint with rotational degrees of freedom (hinge or ball) is permitted.
    - **No inertia-bearing tendons**: The body must not contain sites or geoms used as wrap objects by any tendon that
      has non-zero :ref:`armature<tendon-spatial-armature>`.
 
@@ -2901,7 +2938,8 @@ helps clarify the role of bodies and geoms in MuJoCo.
 
 :at:`priority`: :at-val:`int, "0"`
    The geom priority determines how the properties of two colliding geoms are combined to form the properties of the
-   contact. See :ref:`CContact`.
+   contact. This interacts with :ref:`option/fricmix <option-fricmix>` and :ref:`option/solmix <option-solmix>`.
+   See :ref:`CContact`.
 
 .. _body-geom-size:
 
@@ -2969,9 +3007,9 @@ helps clarify the role of bodies and geoms in MuJoCo.
    Contact friction parameters for dynamically generated contact pairs. The first number is the sliding friction, acting
    along both axes of the tangent plane. The second number is the torsional friction, acting around the contact normal.
    The third number is the rolling friction, acting around both axes of the tangent plane. The friction parameters for
-   the contact pair are combined depending on the priority attribute, as explained in :ref:`Contact
-   parameters <CContact>`. See the general :ref:`Contact<coContact>` section for descriptions of the semantics of this
-   attribute.
+   the contact pair are combined depending on :ref:`option/fricmix <option-fricmix>` and :at:`priority`, as explained in
+   :ref:`Contact parameters <CContact>`. See the general :ref:`Contact<coContact>` section for descriptions of the
+   semantics of this attribute.
 
 .. _body-geom-mass:
 
@@ -3003,7 +3041,8 @@ helps clarify the role of bodies and geoms in MuJoCo.
 .. _body-geom-solimp:
 
 :at:`solref`, :at:`solimp`
-   Constraint solver parameters for contact simulation. See :ref:`CSolver`.
+   Constraint solver parameters for contact simulation. Equal-priority pairs combine these parameters according to
+   :ref:`option/solmix <option-solmix>`. See :ref:`CSolver` and :ref:`Contact parameters <solmixing>`.
 
 .. _body-geom-margin:
 
@@ -3454,7 +3493,8 @@ and the +Y axis points up. Thus the frame position and orientation are the key a
 
    Lens distortion is currently ignored by the classic OpenGL renderer and by camera sensors, and attaching a
    :ref:`rangefinder<sensor-rangefinder>` or :ref:`camprojection<sensor-camprojection>` sensor to a :at-val:`fisheye`
-   camera is rejected at compile time. Support will be provided by the Filament and MuJoCo Warp renderers.
+   camera is rejected at compile time. Fisheye rendering is supported by the :doc:`MuJoCo Warp <mjwarp/index>` batch
+   renderer (see :ref:`Batch Rendering <mjwBatchRendering>`), with Filament support to come.
 
 .. _body-camera-ipd:
 
@@ -4695,10 +4735,33 @@ for elastic damping, except for 1D flexes with zero :ref:`damping<flex-elasticit
 .. _flex-elasticity-shear:
 
 :at:`shear`: :at-val:`real(1), "0"`
-   Shear modulus :math:`G` used for the torsional stiffness of 1D flexes, units of
-   :math:`\textrm{pressure}=\textrm{force}/\textrm{area}`. Must be non-negative. If zero, the isotropic value
-   :math:`G = E / (2 (1 + \nu))` is computed from :ref:`young<flex-elasticity-young>` and
-   :ref:`poisson<flex-elasticity-poisson>`; if positive, it overrides that value. Ignored for 2D and 3D flexes.
+   Shear modulus :math:`G`, units of :math:`\textrm{pressure}=\textrm{force}/\textrm{area}`. Must be non-negative. If
+   zero, the isotropic value :math:`G = E / (2 (1 + \nu))` is computed from :ref:`young<flex-elasticity-young>` and
+   :ref:`poisson<flex-elasticity-poisson>`; if positive, it overrides that value:
+
+   - In 1D flexes, it is the modulus of the torsional stiffness.
+   - In flexes whose membrane stretches (:ref:`elastic2d<flex-elasticity-elastic2d>` **stretch** or **both**), it is the
+     in-plane shear modulus in the material axes. The membrane is then orthotropic, like woven cloth, which shears
+     along its bias far more easily than it stretches along its threads: its energy density becomes
+     :math:`\mu \, \textrm{tr}(\varepsilon^2) + \frac{\lambda^*}{2} \textrm{tr}(\varepsilon)^2 + 2 (G - \mu)
+     \varepsilon_{12}^2`, where :math:`\varepsilon_{12}` is the shear strain in the material axes. Stretching along the
+     material axes and bending are unchanged.
+
+     The material axes are attached to the flex. In a non-interpolated 2D flex they are given by its texture
+     coordinates: in each triangle, the first axis is the direction along which :math:`u` increases at constant
+     :math:`v`, and the second is perpendicular to it in the plane of the triangle. :ref:`flexcomp<body-flexcomp>`
+     generates texture coordinates for the types **grid**, **square** and **disc** if none are given, such that the
+     first axis of a **grid** is its x axis; other types and :ref:`flex<deformable-flex>` must be given
+     :ref:`texcoord<deformable-flex-texcoord>`. It is a compiler error if the texture coordinates are missing, if those
+     of a triangle are degenerate, or if stretching is plastic (first value of :ref:`yield<flex-elasticity-yield>`). In
+     an interpolated flex, the material axes are the in-plane axes of each outer face of its grid.
+
+     .. warning::
+        The texture coordinates of a mesh are often laid out for rendering, for example as an atlas whose islands are
+        rotated independently. The material axes then differ from one island to the next. When setting :at:`shear` on
+        such a mesh, give the flex texture coordinates which follow the weave.
+
+   Other flexes do not use the shear modulus.
 
 .. _flex-elasticity-damping:
 
@@ -4827,25 +4890,28 @@ extensions specific to flexes.
 .. _flex-contact-passive:
 
 :at:`passive`: :at-val:`[true, false], "false"`
-   When enabled, contact of this flex with another flex, with itself, or with static geometry is not added to the
-   contact solver and is instead applied as a passive force. Contact with a body that can move is left on the
-   constraint solver.
+   When enabled, contact of this flex with another flex, with itself, or with any geom (static, mocap, or moving) is
+   not added to the contact solver and is instead applied as a passive force.
 
    Contacts with ``condim >= 3`` include isotropic lagged Coulomb sliding friction using the pair's first ``friction``
    coefficient, integrated implicitly as viscous damping regularized below ``1e-3`` m/s from the normal penalty force
-   and slip velocity at the start of the step (skipping contacts on first impact). Because static friction is
-   approximated by viscous regularization, sustained tangential load produces slow creep on the order of ``1 mm/s``;
-   set ``condim="1"`` for frictionless contacts, or leave this option off when exact dry stiction or torsional/rolling
-   friction is required.
+   and slip velocity at the start of the step (skipping contacts on first impact). Pairs with ``condim`` 4 or 6 still
+   take the passive path as sliding-only (``condim`` 3), ignoring torsional and rolling friction. Mocap bodies have no
+   ``qvel``, so passive contact damping and friction see a stationary surface (matching the constraint solver). Because
+   static friction is approximated by viscous regularization, sustained tangential load produces slow creep on the
+   order of ``1 mm/s``; set ``condim="1"`` for frictionless contacts, or leave this option off when exact dry stiction
+   or torsional/rolling friction is required.
 
-   The force is a penalty on penetration depth whose stiffness is chosen as a natural frequency scaled by the
-   participating vertex mass (or for interpolated flexes, the effective cage node mass at the contact point scaled by
-   the node-to-vertex ratio), so a single value is appropriate across model scales and mesh resolutions; it is not
-   user-specified. That stiffness is integrated implicitly, its curvature being carried by the effective metric, and is
-   therefore far stiffer than an explicit force at the same timestep could be. It follows that the feature requires the
-   ``discrete`` :ref:`integrator<option-integrator>`, with the ``CG`` or ``Newton`` :ref:`solver<option-solver>`, no
-   :ref:`noslip<option-noslip_iterations>` iterations and the :ref:`sleep<option-flag-sleep>` flag disabled. A model
-   requesting passive flex collisions otherwise is rejected with an error.
+   The force is a penalty on penetration depth whose stiffness is chosen as a natural frequency scaled by the minimum
+   nonzero participating effective mass (the vertex mass, the effective cage node mass scaled by the node-to-vertex
+   ratio for interpolated flexes, or the body's translational effective mass for moving geoms), so a single value is
+   appropriate across model scales and mesh resolutions; it is not user-specified. That stiffness is integrated
+   implicitly, its curvature being carried by the effective metric, and is therefore far stiffer than an explicit force
+   at the same timestep could be. It follows that the feature requires the ``discrete``
+   :ref:`integrator<option-integrator>`, with the ``CG`` or ``Newton`` :ref:`solver<option-solver>` and no
+   :ref:`noslip<option-noslip_iterations>` iterations (with :ref:`sleep<option-flag-sleep>` supported when
+   :ref:`islands<option-flag-island>` are enabled). A model requesting passive flex collisions otherwise is rejected
+   with an error.
 
    Being a penalty force, it does not guarantee non-penetration: a thin flex moving fast enough to cross another
    within one step will pass through it. This is an experimental feature.
@@ -5352,13 +5418,17 @@ can also represent different forms of mechanical coupling.
    :width: 400px
    :align: right
 
-This element creates a spatial tendon, which is a minimum-length path passing through specified via-points and
-wrapping around specified obstacle geoms. The objects along the path are defined with the sub-elements
-:ref:`site <spatial-site>` and :ref:`geom <spatial-geom>` below. One can also define :ref:`pulleys <spatial-pulley>`
-which split the path in multiple branches. Each branch of the tendon path must start and end with a site, and if it
-has multiple obstacle geoms they must be separated by sites - so as to avoid the need for an iterative solver at the
-tendon level. This example illustrates a multi-branch tendon acting as a finger extensor, with a counter-weight
-instead of an actuator: `tendon.xml <_static/tendon.xml>`__.
+This element creates a spatial tendon, which is a minimum-length path passing through specified via-points and wrapping
+around specified obstacle geoms. The objects along the path are defined with the sub-elements :ref:`site <spatial-site>`
+and :ref:`geom <spatial-geom>` below. One can also define :ref:`pulleys <spatial-pulley>` which split the path in
+multiple branches. Each branch of the tendon path must start and end with a site. Obstacle geoms are either separated by
+sites, or form a :ref:`wrapping chain<CWrapChain>` of consecutive cylinders; both cases are solved without an iterative
+solver at the tendon level. This example illustrates a multi-branch tendon acting as a finger extensor, with a
+counter-weight instead of an actuator: `tendon.xml <_static/tendon.xml>`__. See :ref:`Tendon wrapping<CWrap>` for an
+overview.
+
+A cylinder on a hinge can also act as a spool, which the tendon is anchored to and winds around by any number of turns,
+like the drum of a winch. See the :ref:`turns<spatial-geom-turns>` attribute of the geom sub-element.
 
 A second form of wrapping is where the tendon is constrained to pass *through* a geom rather than
 wrap around it. This is enabled automatically when a sidesite is specified and its position is inside the volume of
@@ -5372,9 +5442,9 @@ the obstacle geom.
 :ref:`material<tendon-spatial-material>` and :ref:`rgba<tendon-spatial-rgba>` attributes below. A special kind of
 visualization is used for unactuated 2-point tendons with :ref:`range<tendon-spatial-range>` or
 :ref:`springlength<tendon-spatial-springlength>` of the form :at-val:`[0 X]`, with positive X. Such tendons act like a
-cable, applying force only when stretched. Therefore when not stretched, they are drawn as a catenary of
-length X, as in the clip on the right of `this example model
-<https://github.com/google-deepmind/mujoco/blob/main/test/engine/testdata/catenary.xml>`__.
+:ref:`cable<geCable>`, applying force only when stretched (including damped cables, whose damper does not act while
+slack). Therefore when not stretched, they are drawn as a catenary of length X, as in the clip on the right of `this
+example model <https://github.com/google-deepmind/mujoco/blob/main/test/engine/testdata/catenary.xml>`__.
 
 .. _tendon-spatial-name:
 
@@ -5484,6 +5554,10 @@ length X, as in the clip on the right of `this example model
    range. If the tendon length is between the two values, the force is 0. If it is outside this range, the force behaves
    like a regular spring, with the rest-point corresponding to the nearest :at:`springlength` value. A deadband can be
    used to define tendons whose limits are enforced by springs rather than constraints.
+   |br| A spatial tendon with :at:`springlength` :at-val:`"0 L"`, :math:`L > 0`, is a :ref:`cable<geCable>`: its spring
+   and :ref:`damping<tendon-spatial-damping>` combine into a pull-only tension that vanishes when the tendon is shorter
+   than :math:`L`. Such a cable needs positive :ref:`stiffness<tendon-spatial-stiffness>`: without it, it applies no
+   force at all.
 
 .. _tendon-spatial-stiffness:
 
@@ -5582,6 +5656,14 @@ which is why we restrict the geom types allowed here to spheres and cylinders. T
 length for tendon wrapping purposes. If a sidesite is defined, and its position is inside the geom, then the tendon is
 constrained to pass through the geom instead of passing around it.
 
+.. _spatial-geom-wrapchain:
+
+**Wrapping chains:** Consecutive cylinder geoms with no sites between them form a *wrapping chain*, which models a
+tendon running over several idlers, each of which it can lift off. The cylinders must have parallel axes and stay in one
+plane, and each geom in a wrapping chain needs a :at:`sidesite` outside its cylinder, which selects the side of the geom
+that the tendon passes. See :ref:`Wrapping chains<CWrapChain>` and the :ref:`wrapping chain figure<CWrapChainFigure>`
+for the path, the requirements and the limitations.
+
 .. _spatial-geom-geom:
 
 :at:`geom`: :at-val:`string, required`
@@ -5613,6 +5695,32 @@ constrained to pass through the geom instead of passing around it.
    such that the endpoints do not cross this ray over the range of motion, typically near the middle of the wrapped
    arc. Specifying a side site is often needed in practice. If the side site is inside the geom, the tendon is
    constrained to pass through the interior of the geom.
+
+.. _spatial-geom-turns:
+
+:at:`turns`: :at-val:`real, optional`
+   If specified, the geom is a spool: a cylinder on a hinge joint that the tendon is anchored to and winds around by any
+   number of turns, like the drum of a winch. The last joint of the geom's body must be a hinge parallel to the axis of
+   the cylinder, and :at:`sidesite` cannot be specified. The site before the geom is the anchor. It must be in the body
+   of the geom and not on the axis of the cylinder. An anchor inside the cylinder is treated as on its surface while the
+   tendon is wound; when paid out, the tendon runs straight from the anchor, so the length jumps at payout by the
+   anchor's depth (put anchors on the surface). The element after the geom is either a site, the fairlead, which must be
+   in a body that the hinge does not move and stay outside the infinite cylinder, or the first idler of a
+   :ref:`wrapping chain<CWrapChain>` that starts at the spool and ends at the next site, where the idlers and the end
+   site must be in bodies that the hinge does not move. The tendon follows the surface
+   from the anchor around the cylinder and leaves it along the tangent to the fairlead, or along the common tangent to
+   the first idler it touches. The turns are counted around the fairlead, or around the center of the first idler (see
+   the :ref:`spool figure<CSpoolIdlerFigure>`). If the fairlead is displaced from the plane of the anchor along the axis
+   of the cylinder, the turns form a helix. Rotating the hinge winds the tendon on or pays it out, with a moment arm
+   equal to the radius of the cylinder. When all of it is paid out, the tendon starts straight from the anchor, and
+   winds the other way if the rotation continues. See :ref:`Spools<CSpool>` for details and limitations.
+
+   The value is the number of turns around the cylinder in the reference configuration ``qpos0``. It is positive if the
+   tendon, followed from the fairlead or the first idler to the anchor, turns around the hinge axis in the positive
+   direction (by the right-hand rule). Positive turns are therefore those which a positive rotation of the hinge winds
+   on, as in panel (a) of the :ref:`spool figure<CSpoolFigure>`. The path is the one with the nearest number of turns
+   that the positions of the anchor and of the fairlead or the first idler allow, so the value only has to be accurate
+   to within half a turn; 0 selects the shortest path.
 
 
 .. _spatial-pulley:
@@ -8977,18 +9085,20 @@ pipeline. These 3 sensors share some common properties:
    to geom-geom penetration) will be reported by :ref:`sensor/distance<sensor-distance>`.
    In order to determine collision properties of non-penetrating geom pairs, a positive :at:`cutoff` is required.
 
-:at:`geom1`, :at:`geom2`, :at:`body1`, :at:`body2`
-   For all 3 collision sensor types, the two colliding geoms can be specified explicitly using the :at:`geom1` and
-   :at:`geom2` attributes or implicitly, using :at:`body1`, :at:`body2`. In the latter case the sensor will iterate over
-   all geoms of the specified body or bodies (mixed specification like :at:`geom1`, :at:`body2` are allowed), and
-   select the collision with the smallest signed distance.
+:at:`geom1`, :at:`geom2`, :at:`body1`, :at:`body2`, :at:`site1`, :at:`site2`
+   For all 3 collision sensor types, each colliding shape can be specified explicitly using :at:`geom1`/:at:`geom2` or
+   :at:`site1`/:at:`site2`, or implicitly using :at:`body1`/:at:`body2`. In the body case the sensor iterates over all
+   geoms of the specified body or bodies (mixed specifications like :at:`geom1`, :at:`site2` or :at:`body1`, :at:`site2`
+   are allowed), and selects the pair with the smallest signed distance. Sites must be compact convex shapes (sphere,
+   capsule, ellipsoid, cylinder, box, or mesh) and cannot be paired with hfield or SDF geoms. Pairs involving a site
+   always use native CCD, even when :ref:`nativeccd<option-flag-nativeccd>` is disabled.
 
 .. _sensor-distance:
 
 :el-prefix:`sensor/` |-| **distance** |*|
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-This element creates a sensor that returns the smallest signed distance between the surfaces of two geoms.
+This element creates a sensor that returns the smallest signed distance between the surfaces of two geoms or sites.
 See :ref:`collision-sensors` for more details about sensors of this type.
 
 .. _sensor-distance-cutoff:
@@ -9001,22 +9111,32 @@ See :ref:`collision-sensors` for more details about sensors of this type.
 .. _sensor-distance-geom1:
 
 :at:`geom1`: :at-val:`string, optional`
-   Name of the first geom. Exactly one of (:at:`geom1`, :at:`body1`) must be specified.
+   Name of the first geom. Exactly one of (:at:`geom1`, :at:`body1`, :at:`site1`) must be specified.
 
 .. _sensor-distance-geom2:
 
 :at:`geom2`: :at-val:`string, optional`
-   Name of the second geom. Exactly one of (:at:`geom2`, :at:`body2`) must be specified.
+   Name of the second geom. Exactly one of (:at:`geom2`, :at:`body2`, :at:`site2`) must be specified.
 
 .. _sensor-distance-body1:
 
 :at:`body1`: :at-val:`string, optional`
-   Name of the first body. Exactly one of (:at:`geom1`, :at:`body1`) must be specified.
+   Name of the first body. Exactly one of (:at:`geom1`, :at:`body1`, :at:`site1`) must be specified.
 
 .. _sensor-distance-body2:
 
 :at:`body2`: :at-val:`string, optional`
-   Name of the second body. Exactly one of (:at:`geom2`, :at:`body2`) must be specified.
+   Name of the second body. Exactly one of (:at:`geom2`, :at:`body2`, :at:`site2`) must be specified.
+
+.. _sensor-distance-site1:
+
+:at:`site1`: :at-val:`string, optional`
+   Name of the first site. Exactly one of (:at:`geom1`, :at:`body1`, :at:`site1`) must be specified.
+
+.. _sensor-distance-site2:
+
+:at:`site2`: :at-val:`string, optional`
+   Name of the second site. Exactly one of (:at:`geom2`, :at:`body2`, :at:`site2`) must be specified.
 
 .. _sensor-distance-name:
 
@@ -9056,22 +9176,32 @@ See :ref:`collision-sensors` for more details about sensors of this type.
 .. _sensor-normal-geom1:
 
 :at:`geom1`: :at-val:`string, optional`
-   Name of the first geom. Exactly one of (:at:`geom1`, :at:`body1`) must be specified.
+   Name of the first geom. Exactly one of (:at:`geom1`, :at:`body1`, :at:`site1`) must be specified.
 
 .. _sensor-normal-geom2:
 
 :at:`geom2`: :at-val:`string, optional`
-   Name of the second geom. Exactly one of (:at:`geom2`, :at:`body2`) must be specified.
+   Name of the second geom. Exactly one of (:at:`geom2`, :at:`body2`, :at:`site2`) must be specified.
 
 .. _sensor-normal-body1:
 
 :at:`body1`: :at-val:`string, optional`
-   Name of the first body. Exactly one of (:at:`geom1`, :at:`body1`) must be specified.
+   Name of the first body. Exactly one of (:at:`geom1`, :at:`body1`, :at:`site1`) must be specified.
 
 .. _sensor-normal-body2:
 
 :at:`body2`: :at-val:`string, optional`
-   Name of the second body. Exactly one of (:at:`geom2`, :at:`body2`) must be specified.
+   Name of the second body. Exactly one of (:at:`geom2`, :at:`body2`, :at:`site2`) must be specified.
+
+.. _sensor-normal-site1:
+
+:at:`site1`: :at-val:`string, optional`
+   Name of the first site. Exactly one of (:at:`geom1`, :at:`body1`, :at:`site1`) must be specified.
+
+.. _sensor-normal-site2:
+
+:at:`site2`: :at-val:`string, optional`
+   Name of the second site. Exactly one of (:at:`geom2`, :at:`body2`, :at:`site2`) must be specified.
 
 .. _sensor-normal-name:
 
@@ -9112,22 +9242,32 @@ See :ref:`collision-sensors` for more details about sensors of this type.
 .. _sensor-fromto-geom1:
 
 :at:`geom1`: :at-val:`string, optional`
-   Name of the first geom. Exactly one of (:at:`geom1`, :at:`body1`) must be specified.
+   Name of the first geom. Exactly one of (:at:`geom1`, :at:`body1`, :at:`site1`) must be specified.
 
 .. _sensor-fromto-geom2:
 
 :at:`geom2`: :at-val:`string, optional`
-   Name of the second geom. Exactly one of (:at:`geom2`, :at:`body2`) must be specified.
+   Name of the second geom. Exactly one of (:at:`geom2`, :at:`body2`, :at:`site2`) must be specified.
 
 .. _sensor-fromto-body1:
 
 :at:`body1`: :at-val:`string, optional`
-   Name of the first body. Exactly one of (:at:`geom1`, :at:`body1`) must be specified.
+   Name of the first body. Exactly one of (:at:`geom1`, :at:`body1`, :at:`site1`) must be specified.
 
 .. _sensor-fromto-body2:
 
 :at:`body2`: :at-val:`string, optional`
-   Name of the second body. Exactly one of (:at:`geom2`, :at:`body2`) must be specified.
+   Name of the second body. Exactly one of (:at:`geom2`, :at:`body2`, :at:`site2`) must be specified.
+
+.. _sensor-fromto-site1:
+
+:at:`site1`: :at-val:`string, optional`
+   Name of the first site. Exactly one of (:at:`geom1`, :at:`body1`, :at:`site1`) must be specified.
+
+.. _sensor-fromto-site2:
+
+:at:`site2`: :at-val:`string, optional`
+   Name of the second site. Exactly one of (:at:`geom2`, :at:`body2`, :at:`site2`) must be specified.
 
 .. _sensor-fromto-name:
 

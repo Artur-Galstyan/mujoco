@@ -2360,8 +2360,8 @@ def _sensor_tactile(
     contact_type = geom_type[geom]
     other_dataid = geom_dataid[worldid % geom_dataid.shape[0], geom]
 
-    # Gracefully skip mesh geoms without octrees (matches MuJoCo C)
-    if contact_type == GeomType.MESH and mesh_octadr[other_dataid] == -1:
+    # Gracefully skip mesh geoms without octrees and heightfields (matches MuJoCo C)
+    if (contact_type == GeomType.MESH and mesh_octadr[other_dataid] == -1) or contact_type == GeomType.HFIELD:
       continue
 
     body = geom_bodyid[geom]
@@ -2469,7 +2469,6 @@ def _contact_match_builder(warn_overflow: int, deterministic: bool = False):
     contact_type_in: wp.array[int],
     contact_adhesion_in: wp.array[float],
     efc_force_in: wp.array2d[float],
-    njmax_in: int,
     nacon_in: wp.array[int],
     # In:
     sensor_contact_adr_in: wp.array[int],
@@ -2576,7 +2575,6 @@ def _contact_match_builder(warn_overflow: int, deterministic: bool = False):
         contact_efc_address_in,
         contact_adhesion_in,
         efc_force_in,
-        njmax_in,
         nacon_in,
         worldid,
         contactid,
@@ -2647,7 +2645,6 @@ def _sensor_contact(
   contact_efc_address_in: wp.array2d[int],
   contact_adhesion_in: wp.array[float],
   efc_force_in: wp.array2d[float],
-  njmax_in: int,
   nacon_in: wp.array[int],
   # In:
   sensor_contact_adr_in: wp.array[int],
@@ -2717,7 +2714,6 @@ def _sensor_contact(
         contact_efc_address_in,
         contact_adhesion_in,
         efc_force_in,
-        njmax_in,
         nacon_in,
         worldid,
         cid,
@@ -2812,7 +2808,6 @@ def _sensor_contact(
           contact_efc_address_in,
           contact_adhesion_in,
           efc_force_in,
-          njmax_in,
           nacon_in,
           worldid,
           cid,
@@ -2923,7 +2918,6 @@ def _eval_sensor_contact(m: Model, d: Data, sensor_contact_adr: wp.array[int]):
       d.contact.type,
       d.contact.adhesion,
       d.efc.force,
-      d.njmax,
       d.nacon,
       sensor_contact_adr,
     ],
@@ -2967,7 +2961,6 @@ def _eval_sensor_contact(m: Model, d: Data, sensor_contact_adr: wp.array[int]):
       d.contact.efc_address,
       d.contact.adhesion,
       d.efc.force,
-      d.njmax,
       d.nacon,
       sensor_contact_adr,
       sensor_contact_nmatch,

@@ -176,6 +176,7 @@ cc_library(
         ":engine_io",
         ":engine_memory",
         ":engine_sleep",
+        ":engine_sort",
         ":engine_util_blas",
         ":engine_util_errmem",
         ":engine_util_misc",
@@ -315,6 +316,7 @@ cc_library(
         ":engine_inline",
         ":engine_memory",
         ":engine_plugin",
+        ":engine_simd",
         ":engine_sleep",
         ":engine_support",
         ":engine_util_blas",
@@ -656,6 +658,7 @@ cc_library(
     ],
     deps = [
         ":engine_collision_convex",
+        ":engine_collision_flex",
         ":engine_collision_primitive",
         ":engine_collision_raysdf",
         ":engine_core",
@@ -721,6 +724,7 @@ cc_library(
         ":engine_crossplatform",
         ":engine_inline",
         ":engine_memory",
+        ":engine_simd",
         ":engine_util_blas",
         ":engine_util_errmem",
         ":engine_util_misc",
@@ -1153,6 +1157,7 @@ cc_library(
     ],
     deps = [
         ":engine_core_util",
+        ":engine_crossplatform",
         ":engine_util_blas",
         ":engine_util_errmem",
         ":engine_util_misc",
@@ -1203,6 +1208,7 @@ cc_library(
         "_GNU_SOURCE",
     ],
     deps = [
+        ":engine_crossplatform",
         ":engine_simd",
         "//:mjtype_hdrs",
     ],

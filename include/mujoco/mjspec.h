@@ -552,7 +552,7 @@ typedef struct mjsFlex_ {          // flex specification
   mjStringVec* material;           // name of material used for rendering
   double young;                    // Young's modulus
   double poisson;                  // Poisson's ratio
-  double shear;                    // 1D torsion shear modulus; 0: young / (2 (1 + poisson))
+  double shear;                    // shear modulus (1D torsion, 2D in-plane); 0: isotropic
   double damping;                  // Rayleigh's damping
   double thickness;                // thickness (2D only)
   double stressyield[2];           // yield strain thresholds (stretch, bend); 0: elastic
@@ -775,6 +775,7 @@ typedef struct mjsTendon_ {        // tendon specification
 typedef struct mjsWrap_ {          // wrapping object specification
   mjsElement* element;             // element type
   mjtWrap type;                    // wrap type
+  double turns;                    // turns wound on a cylinder in qpos0; nan: ordinary wrap
   mjString* info;                  // message appended to errors
 } mjsWrap;
 

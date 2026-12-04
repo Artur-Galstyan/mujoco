@@ -413,26 +413,21 @@ def box_project(center: wp.vec3, half_size: wp.vec3, xyz: wp.vec3) -> Tuple[floa
     eps = 1e-4
     point = wp.vec3(xyz[0], xyz[1], xyz[2])
 
+    # clamp: far from the box the subtraction cancels, error ~ulp(|r|) can exceed eps in float32
     if q[0] >= 0.0:
       dist_sqr += q[0] * q[0]
-      if r[0] > 0.0:
-        point = wp.vec3(point[0] - (q[0] + eps), point[1], point[2])
-      else:
-        point = wp.vec3(point[0] + (q[0] + eps), point[1], point[2])
+      p0 = point[0] - (q[0] + eps) if r[0] > 0.0 else point[0] + (q[0] + eps)
+      point = wp.vec3(wp.clamp(p0, center[0] - half_size[0], center[0] + half_size[0]), point[1], point[2])
 
     if q[1] >= 0.0:
       dist_sqr += q[1] * q[1]
-      if r[1] > 0.0:
-        point = wp.vec3(point[0], point[1] - (q[1] + eps), point[2])
-      else:
-        point = wp.vec3(point[0], point[1] + (q[1] + eps), point[2])
+      p1 = point[1] - (q[1] + eps) if r[1] > 0.0 else point[1] + (q[1] + eps)
+      point = wp.vec3(point[0], wp.clamp(p1, center[1] - half_size[1], center[1] + half_size[1]), point[2])
 
     if q[2] >= 0.0:
       dist_sqr += q[2] * q[2]
-      if r[2] > 0.0:
-        point = wp.vec3(point[0], point[1], point[2] - (q[2] + eps))
-      else:
-        point = wp.vec3(point[0], point[1], point[2] + (q[2] + eps))
+      p2 = point[2] - (q[2] + eps) if r[2] > 0.0 else point[2] + (q[2] + eps)
+      point = wp.vec3(point[0], point[1], wp.clamp(p2, center[2] - half_size[2], center[2] + half_size[2]))
 
     return wp.sqrt(dist_sqr), point
 
@@ -783,6 +778,8 @@ def _sdf_candidates(
 def _sdf_narrowphase(
   # Model:
   nmeshface: int,
+  opt_fricmix: int,
+  opt_solmix: int,
   oct_child: wp.array[vec8i],
   oct_aabb: wp.array2d[wp.vec3],
   oct_coeff: wp.array[vec8],
@@ -866,6 +863,8 @@ def _sdf_narrowphase(
   type2 = geom_type[g2]
   worldid = collision_worldid_in[contact_tid]
   _, margin, gap, condim, friction, solref, solreffriction, solimp, adhesion = contact_params(
+    opt_fricmix,
+    opt_solmix,
     geom_condim,
     geom_priority,
     geom_solref,
@@ -1084,6 +1083,8 @@ def sdf_narrowphase(m: Model, d: Data, ctx: CollisionContext):
     dim=(d.naconmax, m.opt.sdf_initpoints),
     inputs=[
       m.nmeshface,
+      m.opt.fricmix,
+      m.opt.solmix,
       m.oct_child,
       m.oct_aabb,
       m.oct_coeff,

@@ -15,6 +15,7 @@
 #include "engine/engine_core_smooth.h"
 
 #include <stddef.h>
+#include <stdint.h>
 #include <string.h>
 
 #include <mujoco/mjdata.h>
@@ -37,6 +38,18 @@
 
 
 //--------------------------- position -------------------------------------------------------------
+
+// return 1 iff all 3 elements are +0.0 (excludes -0.0 for signed-zero bit-exactness)
+static inline int isZero3(const mjtNum v[3]) {
+#ifdef mjUSESINGLE
+  uint32_t b[3];
+#else
+  uint64_t b[3];
+#endif
+  memcpy(b, v, sizeof(b));
+  return (b[0] | b[1] | b[2]) == 0;
+}
+
 
 // forward kinematics part 1: bodies
 void mj_kinematics1(const mjModel* m, mjData* d) {
@@ -114,13 +127,22 @@ void mj_kinematics1(const mjModel* m, mjData* d) {
         int jid = jntadr + j;
         int qadr = m->jnt_qposadr[jid];
         mjtJoint jtype = m->jnt_type[jid];
+        const mjtNum* jpos = m->jnt_pos + 3*jid;
+        int zero_jpos = isZero3(jpos);
 
         // compute axis in global frame; ball jnt_axis is (0,0,1), set by compiler
         mji_rotVecQuat(xaxis, m->jnt_axis+3*jid, xquat);
 
-        // compute anchor in global frame
-        mji_rotVecQuat(xanchor, m->jnt_pos+3*jid, xquat);
-        mji_addTo3(xanchor, xpos);
+        // compute anchor in global frame (for +0.0 jnt_pos, rotVecQuat is +0.0; "+ 0"
+        // canonicalizes -0.0 to +0.0 to match mji_addTo3(xanchor, xpos))
+        if (zero_jpos) {
+          xanchor[0] = xpos[0] + 0;
+          xanchor[1] = xpos[1] + 0;
+          xanchor[2] = xpos[2] + 0;
+        } else {
+          mji_rotVecQuat(xanchor, jpos, xquat);
+          mji_addTo3(xanchor, xpos);
+        }
 
         // apply joint transformation
         switch (jtype) {
@@ -143,10 +165,14 @@ void mj_kinematics1(const mjModel* m, mjData* d) {
             // apply rotation
             mju_mulQuat(xquat, xquat, qloc);
 
-            // correct for off-center rotation
-            mjtNum vec[3];
-            mji_rotVecQuat(vec, m->jnt_pos+3*jid, xquat);
-            mji_sub3(xpos, xanchor, vec);
+            // correct for off-center rotation (for +0.0 jnt_pos, xanchor already normalized -0.0)
+            if (zero_jpos) {
+              mji_copy3(xpos, xanchor);
+            } else {
+              mjtNum vec[3];
+              mji_rotVecQuat(vec, jpos, xquat);
+              mji_sub3(xpos, xanchor, vec);
+            }
           }
           break;
 
@@ -493,45 +519,129 @@ void mj_camlight(const mjModel* m, mjData* d) {
 }
 
 
-// update dynamic BVH; leaf aabbs must be updated before call
-void mj_updateDynamicBVH(const mjModel* m, mjData* d, int bvhadr, int bvhnum) {
-  if (bvhnum <= 1) {
+// copy a 6-element leaf AABB from src to dst and compute [c - s, c + s]
+// (lane 3 of lo/hi is src[3] +/- src[2]; callers only write lanes 0..2 via v4_store3)
+static mjALWAYS_INLINE void flexLeafCopyBVH(mjtNum* restrict dst, const mjtNum* restrict src,
+                                            mjtNum4* lo, mjtNum4* hi) {
+  mjtNum4 a0 = v4_load(src);
+  mjtNum4 a1 = v4_load(src + 2);
+  v4_store(dst, a0);
+  dst[4] = src[4];
+  dst[5] = src[5];
+  mjtNum4 s = v4_shuffle(a1, 1, 2, 3, 0);
+  *lo = v4_sub(a0, s);
+  *hi = v4_add(a0, s);
+}
+
+
+// compute padded element AABBs for n (2, 3, or 4) vertices per element; uses full v4_load when
+// all vertex indices are strictly below lastvert (lane 3 is ignored by v4_store3)
+static mjALWAYS_INLINE void flexElemAABB(mjtNum* restrict aabb, const mjtNum* restrict vert,
+                                         const int* edata, int elemnum, int n, int lastvert,
+                                         mjtNum4 half, mjtNum4 vpad) {
+  for (int e=0; e < elemnum; e++, edata += n, aabb += 6) {
+    int idx[4];
+    int mx = idx[0] = edata[0];
+    for (int j=1; j < n; j++) {
+      idx[j] = edata[j];
+      mx = mjMAX(mx, idx[j]);
+    }
+    mjtNum4 v[4];
+    if (mx < lastvert) {
+      for (int j=0; j < n; j++) {
+        v[j] = v4_load(vert + 3*idx[j]);
+      }
+    } else {
+      for (int j=0; j < n; j++) {
+        v[j] = v4_load3(vert + 3*idx[j]);
+      }
+    }
+    mjtNum4 lo = v[0], hi = v[0];
+    for (int j=1; j < n; j++) {
+      lo = v4_min(lo, v[j]);
+      hi = v4_max(hi, v[j]);
+    }
+    v4_store3(aabb,   v4_mul(half, v4_add(hi, lo)));
+    v4_store3(aabb+3, v4_add(v4_mul(half, v4_sub(hi, lo)), vpad));
+  }
+}
+
+
+// update dynamic BVH in a single bottom-up pass using an arena reverse-preorder stack
+// (relies on strict DFS preorder validated by mj_validateReferences: MakeBVH always emits
+// left child == i+1 and right subtree immediately following the left subtree)
+static void updateDynamicBVH(const mjModel* m, mjData* d, int bvhadr, int bvhnum,
+                             const mjtNum* restrict leaf_aabb) {
+  if (bvhnum <= 0) {
+    return;
+  }
+
+  const int* nodeid = m->bvh_nodeid + bvhadr;
+  mjtNum* restrict bvh = d->bvh_aabb_dyn + 6*(bvhadr - m->nbvhstatic);
+
+  if (bvhnum == 1) {
+    if (nodeid[0] >= 0) {
+      mji_copy6(bvh, leaf_aabb+6*nodeid[0]);
+    }
     return;
   }
 
   mj_markStack(d);
-  const int* nodeid = m->bvh_nodeid + bvhadr;
-  const int* child = m->bvh_child + 2*bvhadr;
-  mjtNum* bvh = d->bvh_aabb_dyn + 6*(bvhadr - m->nbvhstatic);
-  mjtNum* bmin = mjSTACKALLOC(d, 4*bvhnum, mjtNum);
-  mjtNum* bmax = mjSTACKALLOC(d, 4*bvhnum, mjtNum);
+  int cap = bvhnum / 2 + 1;
+  mjtNum* restrict sminmax = mjSTACKALLOC(d, 8*cap, mjtNum);
   mjtNum4 half = v4_splat(0.5);
+  int sp = 0;
 
-  // update non-leafs in backward pass (parents come before children)
-  for (int i=bvhnum-1; i >= 0; i--) {
-    mjtNum* aabb = bvh + 6*i;
-    if (nodeid[i] >= 0) {
-      // leaf: unpack (center, size) into scratch (min, max)
-      mjtNum4 c = v4_load3(aabb);
-      mjtNum4 s = v4_load3(aabb+3);
-      v4_store(bmin+4*i, v4_sub(c, s));
-      v4_store(bmax+4*i, v4_add(c, s));
+  // update leaves and internal nodes in reverse DFS preorder
+  for (int i=bvhnum-1; i >= 0; ) {
+    int nid = nodeid[i];
+    if (nid >= 0) {
+      mjtNum4 lo0, hi0;
+      flexLeafCopyBVH(bvh + 6*i, leaf_aabb + 6*nid, &lo0, &hi0);
+
+      // fast path: (internal, leaf, leaf) triple at [i-2, i-1, i]
+      if (i >= 2 && nodeid[i-1] >= 0 && nodeid[i-2] < 0) {
+        mjtNum4 lo1, hi1;
+        flexLeafCopyBVH(bvh + 6*(i-1), leaf_aabb + 6*nodeid[i-1], &lo1, &hi1);
+        mjtNum4 lo = v4_min(lo1, lo0);
+        mjtNum4 hi = v4_max(hi1, hi0);
+        v4_store3(bvh + 6*(i-2),   v4_mul(half, v4_add(hi, lo)));
+        v4_store3(bvh + 6*(i-2)+3, v4_mul(half, v4_sub(hi, lo)));
+        i -= 3;
+
+        // optional size-3 extension: [i-1: internal, i: leaf] parent of i+1
+        if (i >= 1 && nodeid[i] >= 0 && nodeid[i-1] < 0) {
+          mjtNum4 lo2, hi2;
+          flexLeafCopyBVH(bvh + 6*i, leaf_aabb + 6*nodeid[i], &lo2, &hi2);
+          lo = v4_min(lo2, lo);
+          hi = v4_max(hi2, hi);
+          v4_store3(bvh + 6*(i-1),   v4_mul(half, v4_add(hi, lo)));
+          v4_store3(bvh + 6*(i-1)+3, v4_mul(half, v4_sub(hi, lo)));
+          i -= 2;
+        }
+
+        v4_store(sminmax + 8*sp, lo);
+        v4_store(sminmax + 8*sp + 4, hi);
+        sp++;
+        continue;
+      }
+
+      v4_store(sminmax + 8*sp, lo0);
+      v4_store(sminmax + 8*sp + 4, hi0);
+      sp++;
+      i--;
     } else {
-      int child1 = child[2*i];
-      int child2 = child[2*i+1];
-
-      // compute new (min, max)
-      mjtNum4 lo = v4_min(v4_load(bmin+4*child1), v4_load(bmin+4*child2));
-      mjtNum4 hi = v4_max(v4_load(bmax+4*child1), v4_load(bmax+4*child2));
-      v4_store(bmin+4*i, lo);
-      v4_store(bmax+4*i, hi);
-
-      // convert to (center, size)
-      v4_store3(aabb, v4_mul(half, v4_add(hi, lo)));
-      v4_store3(aabb+3, v4_mul(half, v4_sub(hi, lo)));
+      mjtNum* restrict top = sminmax + 8*(sp - 2);
+      mjtNum4 lo = v4_min(v4_load(top + 8), v4_load(top));
+      mjtNum4 hi = v4_max(v4_load(top + 12), v4_load(top + 4));
+      v4_store(top, lo);
+      v4_store(top + 4, hi);
+      sp--;
+      v4_store3(bvh + 6*i,   v4_mul(half, v4_add(hi, lo)));
+      v4_store3(bvh + 6*i+3, v4_mul(half, v4_sub(hi, lo)));
+      i--;
     }
   }
-
   mj_freeStack(d);
 }
 
@@ -587,60 +697,32 @@ void mj_flexSkip(const mjModel* m, mjData* d, int skiprigid) {
     }
   }
 
-  // compute flex element aabb
+  // compute flex element aabb and update flex bvh_aabb_dyn per flex (keeps elem AABBs warm in L2)
+  mjtNum4 half = v4_splat(0.5);
+  int update_bvh = !mjDISABLED(mjDSBL_MIDPHASE);
   for (int f=0; f < m->nflex; f++) {
     int dim = m->flex_dim[f];
     mjtNum box[2];
     mjtNum pad = mj_rodBoxSize(m, f, box) ? mju_max(m->flex_radius[f], mju_norm(box, 2))
                                           : m->flex_radius[f];
-
-    // process elements of this flex
+    mjtNum4 vpad = v4_splat(pad);
     int elemnum = m->flex_elemnum[f];
-    for (int e=0; e < elemnum; e++) {
-      const int* edata = m->flex_elem + m->flex_elemdataadr[f] + e*(dim+1);
-      const mjtNum* vert = d->flexvert_xpos + 3*m->flex_vertadr[f];
+    int lastvert = m->flex_vertnum[f] - 1;
+    const int* edata = m->flex_elem + m->flex_elemdataadr[f];
+    const mjtNum* restrict vert = d->flexvert_xpos + 3*m->flex_vertadr[f];
+    mjtNum* restrict aabb = d->flexelem_aabb + 6*m->flex_elemadr[f];
 
-      // compute min and max along each global axis
-      mjtNum xmin[3], xmax[3];
-      mji_copy3(xmin, vert+3*edata[0]);
-      mji_copy3(xmax, vert+3*edata[0]);
-      for (int i=1; i <= dim; i++) {
-        for (int j=0; j < 3; j++) {
-          mjtNum value = vert[3*edata[i]+j];
-          xmin[j] = mju_min(xmin[j], value);
-          xmax[j] = mju_max(xmax[j], value);
-        }
-      }
-
-      // compute aabb (center, size)
-      int base = m->flex_elemadr[f] + e;
-      d->flexelem_aabb[6*base+0] = 0.5*(xmax[0]+xmin[0]);
-      d->flexelem_aabb[6*base+1] = 0.5*(xmax[1]+xmin[1]);
-      d->flexelem_aabb[6*base+2] = 0.5*(xmax[2]+xmin[2]);
-      d->flexelem_aabb[6*base+3] = 0.5*(xmax[0]-xmin[0]) + pad;
-      d->flexelem_aabb[6*base+4] = 0.5*(xmax[1]-xmin[1]) + pad;
-      d->flexelem_aabb[6*base+5] = 0.5*(xmax[2]-xmin[2]) + pad;
+    if (dim == 1) {
+      flexElemAABB(aabb, vert, edata, elemnum, 2, lastvert, half, vpad);
+    } else if (dim == 2) {
+      flexElemAABB(aabb, vert, edata, elemnum, 3, lastvert, half, vpad);
+    } else if (dim == 3) {
+      flexElemAABB(aabb, vert, edata, elemnum, 4, lastvert, half, vpad);
     }
-  }
 
-  // update flex bhv_aabb_dyn if needed
-  if (!mjDISABLED(mjDSBL_MIDPHASE)) {
-    for (int f=0; f < m->nflex; f++) {
-      if (m->flex_bvhadr[f] >= 0) {
-        int flex_bvhadr = m->flex_bvhadr[f];
-        int flex_bvhnum = m->flex_bvhnum[f];
-
-        // copy element aabbs to bhv leaf aabbs
-        for (int i=flex_bvhadr; i < flex_bvhadr+flex_bvhnum; i++) {
-          if (m->bvh_nodeid[i] >= 0) {
-            mji_copy6(d->bvh_aabb_dyn + 6*(i - m->nbvhstatic),
-                      d->flexelem_aabb + 6*(m->flex_elemadr[f] + m->bvh_nodeid[i]));
-          }
-        }
-
-        // update dynamic BVH
-        mj_updateDynamicBVH(m, d, m->flex_bvhadr[f], m->flex_bvhnum[f]);
-      }
+    if (update_bvh && m->flex_bvhadr[f] >= 0) {
+      updateDynamicBVH(m, d, m->flex_bvhadr[f], m->flex_bvhnum[f],
+                       d->flexelem_aabb+6*m->flex_elemadr[f]);
     }
   }
 
@@ -662,10 +744,12 @@ void mj_flexSkip(const mjModel* m, mjData* d, int skiprigid) {
     }
 
     // skip edge Jacobian if no built-in passive force is needed
-    int skipjacobian = m->flex_edgeequality[f] != 1 &&
-                       !m->flex_edgedamping[f] &&
-                       !m->flex_edgestiffness[f] &&
-                       !m->flex_damping[f];
+    // rigid flex: no forces, no Jacobian rows allocated
+    int skipjacobian = m->flex_rigid[f] ||
+                       (m->flex_edgeequality[f] != 1 &&
+                        !m->flex_edgedamping[f] &&
+                        !m->flex_edgestiffness[f] &&
+                        !m->flex_damping[f]);
 
     // process edges of this flex
     int vbase = m->flex_vertadr[f];
@@ -717,6 +801,291 @@ void mj_flex(const mjModel* m, mjData* d) {
 }
 
 
+// predicted winding angle of the spool wrap at address adr in the wrap arrays: the winding angle
+// from its anchor to the next site around the cylinder axis, up to the motion of the next site;
+// wrap_prm holds it in qpos0 in the sense of the hinge, positive if positive rotation winds on
+mjtNum mj_spoolWind(const mjModel* m, const mjData* d, int adr) {
+  // the hinge of the spool is the last joint of the cylinder's body
+  int geomid = m->wrap_objid[adr];
+  int bodyid = m->geom_bodyid[geomid];
+  int jntid = m->body_jntadr[bodyid] + m->body_jntnum[bodyid] - 1;
+
+  // hinge axis along or against the cylinder axis
+  const mjtNum* axis = d->xaxis + 3*jntid;
+  const mjtNum* mat = d->geom_xmat + 9*geomid;
+  int sgn = (axis[0]*mat[2] + axis[1]*mat[5] + axis[2]*mat[8] < 0 ? -1 : 1);
+
+  // the hinge rotates the anchor around the cylinder axis, relative to the next site; the winding
+  // from the next site to the anchor grows with the hinge angle
+  int qadr = m->jnt_qposadr[jntid];
+  return -sgn*(m->wrap_prm[adr] + (d->qpos[qadr] - m->qpos0[qadr]));
+}
+
+
+// signed angle in (-pi, pi] from the 2D direction p to the 2D direction q
+static mjtNum planarAngle(const mjtNum p[2], const mjtNum q[2]) {
+  return mju_atan2(p[0]*q[1] - p[1]*q[0], p[0]*q[0] + p[1]*q[1]);
+}
+
+
+// winding angle of the spool wrap at address adr in the wrap arrays: the branch of the angle from
+// the anchor to the reference point ref around the cylinder axis nearest to the predicted winding
+// angle; 2D points in the frame of the cylinder
+mjtNum mj_spoolChainWind(const mjModel* m, const mjData* d, int adr, const mjtNum anchor[2],
+                         const mjtNum ref[2]) {
+  mjtNum angle = planarAngle(anchor, ref);
+  return angle + 2*mjPI*mju_round((mj_spoolWind(m, d, adr) - angle) / (2*mjPI));
+}
+
+
+// arc angle on the cylinder of a spool wrap from the entry point to the exit point, given the
+// winding angle from the anchor to the reference point ref: the winding angle less the angles from
+// the anchor to the entry point and from the exit point to the reference point
+mjtNum mj_spoolChainArc(mjtNum wind, const mjtNum anchor[2], const mjtNum entry[2],
+                        const mjtNum exit[2], const mjtNum ref[2]) {
+  return wind - planarAngle(anchor, entry) - planarAngle(exit, ref);
+}
+
+
+// add to the moment of tendon i the straight segment from point p0 on body b0 to point p1 on body
+// b1 with unit direction dir, divided by divisor
+static void tendonSegment(const mjModel* m, mjData* d, int i, int b0, int b1,
+                          const mjtNum p0[3], const mjtNum p1[3], const mjtNum dir[3],
+                          mjtNum divisor, int* chain, mjtNum* jac1, mjtNum* jac2, mjtNum* jacdif,
+                          mjtNum* tmp) {
+  // get endpoint Jacobians, subtract (shared ancestor dofs cancel when dotted with dir)
+  int NV = mj_jacDifPair(m, d, chain, b0, b1, p0, p1, jac1, jac2, jacdif, NULL, NULL, NULL,
+                         /*issparse=*/1, /*flg_skipcommon=*/1);
+
+  // no dofs: skip
+  if (!NV) {
+    return;
+  }
+
+  // apply chain rule to compute tendon Jacobian
+  mju_mulMatTVec(tmp, jacdif, dir, 3, NV);
+
+  // add to existing
+  int adr = m->ten_J_rowadr[i];
+  mju_combineSparseInc(d->ten_J+adr, tmp, m->nv, 1, 1/divisor, m->ten_J_rownnz[i], NV,
+                       m->ten_J_colind+adr, chain);
+}
+
+
+// 1 if wrap object type is a geom
+static int isGeomWrap(int type) {
+  return type == mjWRAP_SPHERE || type == mjWRAP_CYLINDER;
+}
+
+
+// tendon i: chain of consecutive cylinders after the site at path address adr, up to the next site,
+// possibly starting with a spool anchored at that site; writes the chain's wrap points except the
+// last site at wrap address wrapcount, adds its length and moment; returns the number of wrap
+// points written, sets ngeom to the number of geoms
+static int tendonChain(const mjModel* m, mjData* d, int i, int adr, int wrapcount, mjtNum divisor,
+                       int* ngeom, int* chain, mjtNum* jac1, mjtNum* jac2, mjtNum* jacdif,
+                       mjtNum* tmp) {
+  // spool: the drum precedes the idlers
+  int spool = (m->wrap_type[adr+1] == mjWRAP_SPOOL);
+  int n = 0;
+  while (isGeomWrap(m->wrap_type[adr+spool+n+1])) {
+    n++;
+  }
+  *ngeom = n + spool;
+  const int* geomid = m->wrap_objid + adr + spool + 1;
+  const mjtNum* site0 = d->site_xpos + 3*m->wrap_objid[adr];
+  const mjtNum* site1 = d->site_xpos + 3*m->wrap_objid[adr+spool+n+1];
+
+  // allocate
+  mj_markStack(d);
+  int nn = 2*n + 2;
+  mjtNum* center = mjSTACKALLOC(d, 2*n, mjtNum);
+  mjtNum* radius = mjSTACKALLOC(d, n, mjtNum);
+  mjtNum* side = mjSTACKALLOC(d, 2*n, mjtNum);
+  mjtNum* pnt = mjSTACKALLOC(d, 4*n, mjtNum);
+  mjtNum* angle = mjSTACKALLOC(d, n, mjtNum);
+  mjtNum* dir = mjSTACKALLOC(d, 2*n+2, mjtNum);
+  mjtNum* wpnt = mjSTACKALLOC(d, 3*(nn+2), mjtNum);
+  mjtNum* scratch = mjSTACKALLOC(d, 6*nn*nn, mjtNum);
+  int* active = mjSTACKALLOC(d, n, int);
+  int* wbody = mjSTACKALLOC(d, nn+2, int);
+  int* wobj = mjSTACKALLOC(d, nn+2, int);
+  int* iscratch = mjSTACKALLOC(d, 4*nn*nn, int);
+
+  // map to the frame of the first cylinder, or of the drum of a spool, whose xy plane contains all
+  // circles
+  int frameid = spool ? m->wrap_objid[adr+1] : geomid[0];
+  const mjtNum* xpos = d->geom_xpos + 3*frameid;
+  const mjtNum* xmat = d->geom_xmat + 9*frameid;
+  mjtNum dif[3], p0[3], p1[3], loc[3];
+  mju_sub3(dif, site0, xpos);
+  mju_mulMatTVec3(p0, xmat, dif);
+  mju_sub3(dif, site1, xpos);
+  mju_mulMatTVec3(p1, xmat, dif);
+  mjtNum end[4] = {p0[0], p0[1], p1[0], p1[1]};
+  for (int k=0; k < n; k++) {
+    mju_sub3(dif, d->geom_xpos+3*geomid[k], xpos);
+    mju_mulMatTVec3(loc, xmat, dif);
+    center[2*k] = loc[0];
+    center[2*k+1] = loc[1];
+    radius[k] = m->geom_size[3*geomid[k]];
+    int sideid = mju_round(m->wrap_prm[adr+spool+k+1]);
+    if (sideid < 0 || sideid >= m->nsite) {
+      mjERROR("invalid sideid %d in wrap_prm", sideid);  // SHOULD NOT OCCUR
+    }
+    mju_sub3(dif, d->site_xpos+3*sideid, xpos);
+    mju_mulMatTVec3(loc, xmat, dif);
+    side[2*k] = loc[0];
+    side[2*k+1] = loc[1];
+  }
+
+  // spool: the tendon is wound on the drum if the arc from the entry point, where the tendon from
+  // the anchor touches the drum, to the exit point, where it leaves towards the chain or end site,
+  // is positive in the direction of the winding angle; otherwise it is paid out and starts at the
+  // anchor
+  int wound = 0;
+  mjtNum dentry[2] = {0}, dexit[2] = {0}, darc = 0, len0 = 0, len2 = 0;
+  if (spool) {
+    mjtNum r0 = m->geom_size[3*frameid];
+    mjtNum sqrad = r0*r0;
+    mjtNum sqlen0 = p0[0]*p0[0] + p0[1]*p0[1];
+    mjtNum sqlen1 = p1[0]*p1[0] + p1[1]*p1[1];
+    if (sqlen0 >= mjMINVAL && r0 >= mjMINVAL && (n || sqlen1 >= sqrad)) {
+      const mjtNum* ref = n ? center : end + 2;
+      mjtNum wind = mj_spoolChainWind(m, d, adr+1, p0, ref);
+      int o0 = (wind > 0 ? 1 : -1);
+      mjtNum cdrum[4] = {0, 0, p1[0], p1[1]};
+      mjtNum lenc = mju_wrapChainCircle(pnt, angle, active, dir, dexit, cdrum, cdrum, r0, o0, n,
+                                        center, radius, side, scratch, iscratch);
+
+      // end site inside the drum with no active idler: skip the drum wrap, as for n == 0
+      int valid = (sqlen1 >= sqrad);
+      for (int k=0; !valid && k < n; k++) {
+        valid = active[k];
+      }
+      if (valid) {
+        // entry point: tangent point from an anchor outside the drum, or its projection
+        if (sqlen0 > sqrad) {
+          mjtNum sqrt0 = mju_sqrt(sqlen0 - sqrad);
+          mjtNum inv = 1 / sqlen0;
+          dentry[0] = (p0[0]*sqrad - o0*r0*p0[1]*sqrt0) * inv;
+          dentry[1] = (p0[1]*sqrad + o0*r0*p0[0]*sqrt0) * inv;
+        } else {
+          mjtNum scale = r0 / mju_sqrt(sqlen0);
+          dentry[0] = p0[0]*scale;
+          dentry[1] = p0[1]*scale;
+        }
+        darc = mj_spoolChainArc(wind, p0, dentry, dexit, ref);
+        wound = (o0*darc > 0);
+        mjtNum l0 = mju_sqrt((p0[0]-dentry[0])*(p0[0]-dentry[0]) +
+                             (p0[1]-dentry[1])*(p0[1]-dentry[1]));
+        len0 = l0 + r0*mju_abs(darc);
+        len2 = len0 + lenc;
+      }
+    }
+  }
+
+  // planar wrap from the anchor point, unless wound on a drum; a paid out spool keeps the polyline
+  // from the center of the drum, so that the sides of the idlers do not change at payout
+  if (!wound && spool) {
+    mjtNum cdrum[2] = {0, 0};
+    len2 = mju_wrapChainCircle(pnt, angle, active, dir, NULL, end, cdrum, 0, 0, n, center, radius,
+                               side, scratch, iscratch);
+  } else if (!wound) {
+    len2 = mju_wrapChain(pnt, angle, active, dir, end, n, center, radius, side,
+                         scratch, iscratch);
+  }
+
+  // unroll the axial coordinate: linear in cumulative planar length
+  mjtNum slope = len2 > mjMINVAL ? (p1[2] - p0[2]) / len2 : 0;
+  int npnt = 0;
+  mjtNum len = 0, cum = 0;
+  const mjtNum* prev = end;
+  mji_copy3(wpnt, site0);
+  wobj[npnt] = -1;
+  wbody[npnt++] = m->site_bodyid[m->wrap_objid[adr]];
+
+  // spool wound: entry and exit points on the drum, the arc between them is helical
+  if (wound) {
+    int drum = m->wrap_objid[adr+1];
+    mjtNum step[2] = {len0 - m->geom_size[3*frameid]*mju_abs(darc),
+                      m->geom_size[3*frameid]*mju_abs(darc)};
+    const mjtNum* pt[2] = {dentry, dexit};
+    for (int e=0; e < 2; e++) {
+      cum += step[e];
+      loc[0] = pt[e][0];
+      loc[1] = pt[e][1];
+      loc[2] = p0[2] + slope*cum;
+      mju_mulMatVec3(wpnt+3*npnt, xmat, loc);
+      mju_addTo3(wpnt+3*npnt, xpos);
+      wobj[npnt] = drum;
+      wbody[npnt++] = m->geom_bodyid[drum];
+    }
+    prev = dexit;
+    len += step[1]*mju_sqrt(1 + slope*slope);
+  }
+  for (int k=0; k < n; k++) {
+    if (!active[k]) {
+      continue;
+    }
+
+    // entry point after the straight segment, exit point after the arc
+    mjtNum seg[2] = {pnt[4*k]-prev[0], pnt[4*k+1]-prev[1]};
+    mjtNum arc = radius[k]*mju_abs(angle[k]);
+    mjtNum step[2] = {mju_sqrt(seg[0]*seg[0] + seg[1]*seg[1]), arc};
+    for (int e=0; e < 2; e++) {
+      cum += step[e];
+      loc[0] = pnt[4*k+2*e];
+      loc[1] = pnt[4*k+2*e+1];
+      loc[2] = p0[2] + slope*cum;
+      mju_mulMatVec3(wpnt+3*npnt, xmat, loc);
+      mju_addTo3(wpnt+3*npnt, xpos);
+      wobj[npnt] = geomid[k];
+      wbody[npnt++] = m->geom_bodyid[geomid[k]];
+    }
+    prev = pnt+4*k+2;
+
+    // helical arc length
+    len += arc*mju_sqrt(1 + slope*slope);
+  }
+  mji_copy3(wpnt+3*npnt, site1);
+  wobj[npnt] = -1;
+  wbody[npnt++] = m->site_bodyid[m->wrap_objid[adr+spool+n+1]];
+
+  // straight segments: length, moments if consecutive points are in different bodies
+  for (int k=0; k < npnt-1; k += 2) {
+    mjtNum seg[3];
+    mji_sub3(seg, wpnt+3*k+3, wpnt+3*k);
+    mjtNum seglen = mju_normalize3(seg);
+    len += seglen;
+    if (wbody[k] != wbody[k+1]) {
+      // zero length (touching or pinched circles): direction from the planar wrap
+      if (seglen < mjMINVAL) {
+        int q = wound ? k-2 : k;
+        if (q < 0) {
+          continue;
+        }
+        mjtNum u[3] = {dir[q], dir[q+1], slope};
+        mju_normalize3(u);
+        mju_mulMatVec3(seg, xmat, u);
+      }
+      tendonSegment(m, d, i, wbody[k], wbody[k+1], wpnt+3*k, wpnt+3*k+3, seg, divisor,
+                    chain, jac1, jac2, jacdif, tmp);
+    }
+  }
+  d->ten_length[i] += len / divisor;
+
+  // assign to wrap, except the last site
+  mju_copy(d->wrap_xpos+3*wrapcount, wpnt, 3*(npnt-1));
+  for (int k=0; k < npnt-1; k++) {
+    d->wrap_obj[wrapcount+k] = wobj[k];
+  }
+
+  mj_freeStack(d);
+  return npnt-1;
+}
+
+
 // compute tendon lengths and moments
 void mj_tendon(const mjModel* m, mjData* d) {
   int nv = m->nv, nten = m->ntendon;
@@ -750,7 +1119,7 @@ void mj_tendon(const mjModel* m, mjData* d) {
   int wrapcount = 0;
   for (int i=0; i < nten; i++) {
     // skip sleeping tendon
-    if (sleep_filter && mj_sleepState(m, d, mjOBJ_TENDON, i) == mjS_ASLEEP) {
+    if (sleep_filter && mj_tendonSleepState(m, d, i) == mjS_ASLEEP) {
       continue;
     }
 
@@ -805,6 +1174,26 @@ void mj_tendon(const mjModel* m, mjData* d) {
         continue;
       }
 
+      // spool or chain of consecutive geoms: process site-[spool]-geom-...-geom-site
+      if (type1 == mjWRAP_SPOOL || (isGeomWrap(type1) && isGeomWrap(m->wrap_type[adr+j+2]))) {
+        int ngeom;
+        int nchain = tendonChain(m, d, i, adr+j, wrapcount, divisor, &ngeom,
+                                 chain, jac1, jac2, jacdif, tmp);
+        d->ten_wrapnum[i] += nchain;
+        wrapcount += nchain;
+        j += ngeom + 1;
+        id1 = m->wrap_objid[adr+j];
+
+        // assign last site before pulley or tendon end
+        if (j == tendon_num-1 || m->wrap_type[adr+j+1] == mjWRAP_PULLEY) {
+          mji_copy3(d->wrap_xpos+wrapcount*3, d->site_xpos+3*id1);
+          d->wrap_obj[wrapcount] = -1;
+          d->ten_wrapnum[i]++;
+          wrapcount++;
+        }
+        continue;
+      }
+
       // init sequence; assume it starts with site
       mjtNum wlen = -1;
       int wrapid = -1;
@@ -854,24 +1243,9 @@ void mj_tendon(const mjModel* m, mjData* d) {
           mji_sub3(dif, wpnt+3*k+3, wpnt+3*k);
           mju_normalize3(dif);
 
-          // get endpoint Jacobians, subtract (shared ancestor dofs cancel when dotted with dif)
-          int NV = mj_jacDifPair(m, d, chain,
-                                 wbody[k], wbody[k+1], wpnt+3*k, wpnt+3*k+3,
-                                 jac1, jac2, jacdif, NULL, NULL, NULL, /*issparse=*/1,
-                                 /*flg_skipcommon=*/1);
-
-          // no dofs: skip
-          if (!NV) {
-            continue;
-          }
-
-          // apply chain rule to compute tendon Jacobian
-          mju_mulMatTVec(tmp, jacdif, dif, 3, NV);
-
-          // add to existing
-          mju_combineSparseInc(J+rowadr[i], tmp, nv, 1, 1/divisor,
-                              rownnz[i], NV, colind+rowadr[i],
-                              chain);
+          // add segment to moment
+          tendonSegment(m, d, i, wbody[k], wbody[k+1], wpnt+3*k, wpnt+3*k+3, dif, divisor,
+                        chain, jac1, jac2, jacdif, tmp);
         }
       }
 
@@ -963,7 +1337,7 @@ mjtNum mj_tendonDot(const mjModel* m, mjData* d, int id, const mjtNum* vec) {
     wbody[0] = m->site_bodyid[id0];
 
     // second object is geom: process site-geom-site
-    if (type1 == mjWRAP_SPHERE || type1 == mjWRAP_CYLINDER) {
+    if (type1 == mjWRAP_SPHERE || type1 == mjWRAP_CYLINDER || type1 == mjWRAP_SPOOL) {
       // TODO(tassa) support geom wrapping (requires derivatives of mju_wrap)
       mjERROR("geom wrapping not supported");
     } else {
@@ -1096,9 +1470,10 @@ void mj_transmission(const mjModel* m, mjData* d) {
     int nnz, adr = rowadr[out];
 
     // skip sleeping actuator: zero all rows of its output block
-    if (sleep_filter && mj_sleepState(m, d, mjOBJ_ACTUATOR, i) == mjS_ASLEEP) {
-      for (int k=0; k < m->actuator_outnum[i]; k++) {
-        rowadr[out+k] = out+k == 0 ? 0 : rowadr[out+k-1] + rownnz[out+k-1];
+    if (sleep_filter && mj_actuatorSleepState(m, d, i) == mjS_ASLEEP) {
+      rownnz[out] = 0;
+      for (int k=1; k < m->actuator_outnum[i]; k++) {
+        rowadr[out+k] = adr;
         rownnz[out+k] = 0;
       }
       continue;
@@ -1642,7 +2017,7 @@ void mj_tendonArmature(const mjModel* m, mjData* d) {
 
   for (int k=0; k < ntendon; k++) {
     // skip sleeping tendon
-    if (sleep_filter && mj_sleepState(m, d, mjOBJ_TENDON, k) == mjS_ASLEEP) {
+    if (sleep_filter && mj_tendonSleepState(m, d, k) == mjS_ASLEEP) {
       continue;
     }
 
@@ -1667,7 +2042,7 @@ void mj_tendonArmature(const mjModel* m, mjData* d) {
       // M[i,:] += armature * ten_J[i] * ten_J
       int i = J_colind[j];
       // TODO: wake trees coupled by two-tree armature tendons in mj_wakeTendon
-      if (sleep_filter && mj_sleepState(m, d, mjOBJ_DOF, i) == mjS_ASLEEP) {
+      if (sleep_filter && mj_dofSleepState(m, d, i) == mjS_ASLEEP) {
         continue;
       }
       int M_adr = M_rowadr[i];
@@ -2843,14 +3218,19 @@ void mj_rnePostConstraint(const mjModel* m, mjData* d) {
       }
 
       // sleeping tendon: no path
-      if (sleep_filter && mj_sleepState(m, d, mjOBJ_TENDON, t) == mjS_ASLEEP) {
+      if (sleep_filter && mj_tendonSleepState(m, d, t) == mjS_ASLEEP) {
         continue;
       }
 
-      // ten_frc += spring and damper
-      mjtNum frc_spring, frc_damper;
-      mj_tendonSpringDamper(m, d, t, &frc_spring, &frc_damper);
-      ten_frc[t] += frc_spring + frc_damper;
+      // ten_frc += spring and damper (direct -T for cables avoids -S + (S - T) cancellation)
+      mjtNum frc;
+      if (mj_tendonCable(m, d, t, &frc, NULL, NULL, NULL, NULL)) {
+        ten_frc[t] += frc;
+      } else {
+        mjtNum frc_spring, frc_damper;
+        mj_tendonSpringDamper(m, d, t, &frc_spring, &frc_damper);
+        ten_frc[t] += frc_spring + frc_damper;
+      }
 
       // ten_frc -= armature * tendon acceleration: reaction of the armature inertia
       mjtNum armature = m->tendon_armature[t] + mj_actuatorArmature(m, mjOBJ_TENDON, t);
@@ -2914,7 +3294,7 @@ void mj_tendonBias(const mjModel* m, mjData* d, mjtNum* qfrc) {
   // add bias term due to tendon armature
   for (int i=0; i < ntendon; i++) {
     // skip sleeping tendon
-    if (sleep && mj_sleepState(m, d, mjOBJ_TENDON, i) == mjS_ASLEEP) {
+    if (sleep && mj_tendonSleepState(m, d, i) == mjS_ASLEEP) {
       continue;
     }
 
@@ -2939,7 +3319,7 @@ void mj_tendonBias(const mjModel* m, mjData* d, mjtNum* qfrc) {
       const mjtNum* ten_J = d->ten_J + adr;
       for (int j=0; j < nnz; j++) {
         int dof = colind[j];
-        if (sleep_filter && mj_sleepState(m, d, mjOBJ_DOF, dof) == mjS_ASLEEP) {
+        if (sleep_filter && mj_dofSleepState(m, d, dof) == mjS_ASLEEP) {
           continue;
         }
         qfrc[dof] += coef * ten_J[j];

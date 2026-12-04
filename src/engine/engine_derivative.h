@@ -133,13 +133,18 @@ MJAPI mjtNum mjd_flexContactFriction(mjtNum mu, mjtNum fn, mjtNum vt, mjtNum cma
 // point mass of global flex vertex gv, 0 when it has no 3-dof body of its own (pinned)
 MJAPI mjtNum mjd_flexVertMass(const mjModel* m, const mjData* d, int gv);
 
-// count dynamic (3-dof) cage nodes of interpolated flex f
-int mjd_flexInterpDynNodes(const mjModel* m, int f);
+// per-flex contact stiffness scale:
+//   interpolated flex: count of dynamic (3-dof) nodes
+//   standard flex: total dynamic (3-dof) vertex mass M_dyn
+mjtNum mjd_flexContactScale(const mjModel* m, const mjData* d, int f);
 
 // passive contact stiffness of a pair; force and Hessian must use the same value
-//   flex_ndyn (optional, size nflex) provides precomputed mjd_flexInterpDynNodes(m, f)
+//   flex_scale (optional, size nflex) provides precomputed mjd_flexContactScale(m, d, f)
+//   side_nb, side_bid, side_bw (optional) reuse precomputed bodies/weights when side_nb[side] >= 0
 MJAPI mjtNum mjd_flexContactStiffness(const mjModel* m, const mjData* d, const mjContact* con,
-                                      const int* flex_ndyn);
+                                      const mjtNum* flex_scale, const int side_nb[2],
+                                      const int* const side_bid[2],
+                                      const mjtNum* const side_bw[2]);
 
 MJAPI int mjd_flexStiff_assemble(const mjModel* m, mjData* d, int* rownnz, int* rowadr,
                                  int* colind, mjtNum* val, mjtNum s1, mjtNum s2,
@@ -183,11 +188,12 @@ mjtBool mjd_flexStiff_active(const mjModel* m, int f, int flg_bend, int flg_stre
 mjtBool mjd_flexStiff_activeGen(const mjModel* m, int f, int flg_bend, int flg_stretch,
                                 int flg_general);
 
-// mjd_flexStiff_assembleGen with flg_general == 1 in one pass: fills rownnz and rowadr (nv),
-// allocates colind and val (nnz) from the arena and fills them; returns nnz
+// single-pass mjd_flexStiff_assembleGen: fills rownnz and rowadr (nv), allocates colind and val
+// (nnz) from the arena once the pattern is known, and fills them; returns nnz
 int mjd_flexStiff_assembleGenArena(const mjModel* m, mjData* d, int* rownnz, int* rowadr,
                                    int** colind, mjtNum** val, mjtNum s1, mjtNum s2,
-                                   int flg_bend, int flg_stretch, const mjtNum* Krot);
+                                   int flg_bend, int flg_stretch, const mjtNum* Krot,
+                                   int flg_general);
 
 // upper bound on the stack bytes of the pattern passes of the general assembly (no values)
 size_t mjd_flexStiff_assembleGenStack(const mjModel* m, int flg_bend, int flg_stretch,
