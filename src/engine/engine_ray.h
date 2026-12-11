@@ -18,16 +18,11 @@
 #include <mujoco/mjdata.h>
 #include <mujoco/mjexport.h>
 #include <mujoco/mjmodel.h>
+#include <mujoco/mjtype.h>
 
 #ifdef __cplusplus
 extern "C" {
 #endif
-
-MJAPI void mju_multiRayPrepare(const mjModel* m, const mjData* d,
-                               const mjtNum pnt[3], const mjtNum ray_xmat[9],
-                               const mjtByte* geomgroup, mjtBool flg_static,
-                               int bodyexclude, mjtNum cutoff, mjtNum* geom_ba,
-                               int* geom_eliminate);
 
 // intersect multiple rays emanating from a single source, compute normals if given
 //  similar semantics to mj_ray, but vec, normal and dist are arrays
