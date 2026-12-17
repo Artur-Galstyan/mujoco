@@ -35,6 +35,7 @@ def sap_broadphase(
   ctx: CollisionContext,
   awake_prev: wp.array[int] | None = ...,
   woke: wp.array[int] | None = ...,
+  sap_reuse: bool = ...,
 ) -> None: ...
 def nxn_broadphase(
   m: Model,
@@ -42,6 +43,7 @@ def nxn_broadphase(
   ctx: CollisionContext,
   awake_prev: wp.array[int] | None = ...,
   woke: wp.array[int] | None = ...,
+  update_awake_treepairs: bool = ...,
 ) -> None: ...
 def collision(
   m: Model,
@@ -50,6 +52,8 @@ def collision(
   awake_prev: wp.array[int] | None = ...,
   woke: wp.array[int] | None = ...,
   sort_contacts: bool = ...,
+  update_awake_treepairs: bool = ...,
+  sap_reuse: bool = ...,
 ) -> None: ...
 def copy_body_awake_if_woke(
   m: Model, d: Data, woke: wp.array[int], awake_prev: wp.array[int]

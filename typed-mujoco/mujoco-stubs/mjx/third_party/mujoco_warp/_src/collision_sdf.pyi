@@ -27,16 +27,6 @@ from mujoco.mjx.third_party.mujoco_warp._src.types import (
   vec_pluginattr,
 )
 
-class OptimizationParams:
-  rel_mat: wp.mat33
-  rel_pos: wp.vec3
-  attr1: vec_pluginattr
-  attr2: vec_pluginattr
-
-class AABB:
-  min: wp.vec3
-  max: wp.vec3
-
 class VolumeData:
   center: wp.vec3
   half_size: wp.vec3
@@ -53,12 +43,31 @@ class MeshData:
   mesh_faceadr: wp.array[int]
   mesh_face: wp.array[wp.vec3i]
   data_id: int
-  pos: wp.vec3
-  mat: wp.mat33
   size: wp.vec3
-  pnt: wp.vec3
-  vec: wp.vec3
   valid: bool
+
+class SdfGeom:
+  g: int
+  geom_type: int
+  meshid: int
+  plugin_id: int
+  octadr: int
+  bvhadr: int
+  attr: vec_pluginattr
+  pos: wp.vec3
+  rot: wp.mat33
+  aabb_center: wp.vec3
+  aabb_half: wp.vec3
+  rbound: float
+
+class BoxCull:
+  rot: wp.mat33
+  trans: wp.vec3
+  smin: wp.vec3
+  smax: wp.vec3
+  dmin: wp.vec3
+  dmax: wp.vec3
+  active: int
 
 @wp.func
 def get_sdf_params(
@@ -73,10 +82,6 @@ def get_sdf_params(
   plugin_id: int,
   mesh_id: int,
 ) -> tuple[vec_pluginattr, int, VolumeData, MeshData]: ...
-@wp.func
-def transform_aabb(
-  aabb_pos: wp.vec3, aabb_size: wp.vec3, pos: wp.vec3, ori: wp.mat33
-) -> AABB: ...
 @wp.func
 def radial_field(a: wp.vec3, x: wp.vec3, size: wp.vec3) -> wp.vec3: ...
 @wp.func
@@ -139,68 +144,5 @@ def sdf_grad(
   volume_data: VolumeData,
   mesh_data: MeshData,
 ) -> wp.vec3: ...
-@wp.func
-def clearance(
-  type1: int,
-  p1: wp.vec3,
-  p2: wp.vec3,
-  s1: vec_pluginattr,
-  s2: vec_pluginattr,
-  sdf_type1: int,
-  sdf_type2: int,
-  sfd_intersection: bool,
-  volume_data1: VolumeData,
-  volume_data2: VolumeData,
-  mesh_data1: MeshData,
-  mesh_data2: MeshData,
-) -> float: ...
-@wp.func
-def compute_grad(
-  type1: int,
-  p1: wp.vec3,
-  p2: wp.vec3,
-  params: OptimizationParams,
-  sdf_type1: int,
-  sdf_type2: int,
-  sfd_intersection: bool,
-  volume_data1: VolumeData,
-  volume_data2: VolumeData,
-  mesh_data1: MeshData,
-  mesh_data2: MeshData,
-) -> tuple[wp.vec3, float]: ...
-@wp.func
-def gradient_step(
-  type1: int,
-  x: wp.vec3,
-  params: OptimizationParams,
-  sdf_type1: int,
-  sdf_type2: int,
-  niter: int,
-  sfd_intersection: bool,
-  alpha0: float,
-  volume_data1: VolumeData,
-  volume_data2: VolumeData,
-  mesh_data1: MeshData,
-  mesh_data2: MeshData,
-) -> tuple[float, wp.vec3]: ...
-@wp.func
-def gradient_descent(
-  type1: int,
-  x0_initial: wp.vec3,
-  attr1: vec_pluginattr,
-  attr2: vec_pluginattr,
-  pos1: wp.vec3,
-  rot1: wp.mat33,
-  pos2: wp.vec3,
-  rot2: wp.mat33,
-  sdf_type1: int,
-  sdf_type2: int,
-  sdf_iterations: int,
-  linesearch_alpha0: float,
-  volume_data1: VolumeData,
-  volume_data2: VolumeData,
-  mesh_data1: MeshData,
-  mesh_data2: MeshData,
-) -> tuple[float, wp.vec3, wp.vec3]: ...
 def sdf_narrowphase(m: Model, d: Data, ctx: CollisionContext) -> None: ...
-def prepare_sdf_context(d: Data, ctx: CollisionContext) -> None: ...
+def prepare_sdf_context(m: Model, d: Data, ctx: CollisionContext) -> None: ...

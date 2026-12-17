@@ -119,6 +119,35 @@ def rod_edge_state(
   plastic_in: wp.array[float], worldid: int, padr: int, c: int
 ) -> tuple[bool, wp.vec3, wp.vec3]: ...
 @wp.func
+def rod_hinge_kb(
+  xa: wp.vec3, xv: wp.vec3, xb: wp.vec3
+) -> tuple[bool, wp.vec3]: ...
+@wp.func
+def rod_single_kb0(
+  flex_plasticadr: wp.array[int],
+  flex_plasticmode: wp.array[int],
+  flex_bending: wp.array[float],
+  flex_rod_has_twist: wp.array[bool],
+  plastic_in: wp.array2d[float],
+  worldid: int,
+  f: int,
+  adr: int,
+) -> float: ...
+@wp.func
+def rod_pair_prm(
+  flex_vertnum: wp.array[int],
+  flex_edgenum: wp.array[int],
+  flex_plasticadr: wp.array[int],
+  flex_plasticmode: wp.array[int],
+  flex_bending: wp.array[float],
+  flex_rod_has_twist: wp.array[bool],
+  plastic_in: wp.array2d[float],
+  worldid: int,
+  f: int,
+  h: int,
+  adr: int,
+) -> wp.vec4: ...
+@wp.func
 def rod_edge_director(
   flex_vertadr: wp.array[int],
   flex_plasticadr: wp.array[int],
@@ -249,8 +278,8 @@ def rod_contact_dof_delta(
   sgn_esgn: float,
   inv_le: float,
 ) -> tuple[wp.vec3, wp.vec3]: ...
+def mul_m_kernel_func(check_skip: bool) -> wp.Function: ...
 def mul_m_kernel(check_skip: bool) -> wp.Kernel: ...
-def mul_m_dense(nv: int, check_skip: bool) -> wp.Kernel: ...
 def mul_m(
   m: Model,
   d: Data,
@@ -380,7 +409,6 @@ def add_interp_point_weights(
   scale: float,
   cn: wp.vec3i,
   nstart: int,
-  is_shell: bool,
   use_weld: bool,
   local_nb: int,
   local_bodies: vec_interp_body,
@@ -393,11 +421,14 @@ def add_flex_interp_weights(
   flex_interp: wp.array[int],
   flex_cellnum: wp.array[wp.vec3i],
   flex_celladr: wp.array[int],
+  flex_cagevertadr: wp.array[int],
   flex_nodeadr: wp.array[int],
   flex_vertadr: wp.array[int],
   flex_elemdataadr: wp.array[int],
   flex_nodebodyid: wp.array[int],
   flex_cellempty: wp.array[bool],
+  flex_vertnode: wp.array[wp.vec4i],
+  flex_vertweight: wp.array[wp.vec4],
   flex_elem: wp.array[int],
   flex_vert0: wp.array[wp.vec3],
   flexvert_xpos_in: wp.array[wp.vec3],
@@ -412,46 +443,6 @@ def add_flex_interp_weights(
   local_bodies: vec_interp_body,
   local_weights: vec_interp_weight,
 ) -> tuple[int, vec_interp_body, vec_interp_weight]: ...
-@wp.func
-def get_face_metadata(
-  cellnum_x: int,
-  cellnum_y: int,
-  cellnum_z: int,
-  face_elem_idx: int,
-  order_abs: int,
-) -> tuple[int, int, int, int, int, int]: ...
-@wp.func
-def gather_face_node_index_fast(
-  normal_axis: int,
-  g_fixed: int,
-  q0: int,
-  q1: int,
-  ny_g: int,
-  nz_g: int,
-  local_idx: int,
-  order_abs: int,
-) -> int: ...
-@wp.func
-def gather_face_node_index(
-  cellnum_x: int,
-  cellnum_y: int,
-  cellnum_z: int,
-  face_elem_idx: int,
-  local_idx: int,
-  order_abs: int,
-) -> int: ...
-@wp.func
-def compute_interp_face_quat(
-  flex_node0: wp.array[wp.vec3],
-  flexnode_xpos_in: wp.array[wp.vec3],
-  cellnum_x: int,
-  cellnum_y: int,
-  cellnum_z: int,
-  face_elem_idx: int,
-  nstart: int,
-  order_abs: int,
-  worldid: int,
-) -> wp.quat: ...
 @wp.func
 def flex_phi(s: float, i: int, order: int) -> float: ...
 @wp.func
@@ -480,6 +471,7 @@ def contact_bodies_and_weights(
   flex_interp: wp.array[int],
   flex_cellnum: wp.array[wp.vec3i],
   flex_celladr: wp.array[int],
+  flex_cagevertadr: wp.array[int],
   flex_nodeadr: wp.array[int],
   flex_vertadr: wp.array[int],
   flex_elemadr: wp.array[int],
@@ -488,6 +480,8 @@ def contact_bodies_and_weights(
   flex_nodebodyid: wp.array[int],
   flex_vertbodyid: wp.array[int],
   flex_cellempty: wp.array[bool],
+  flex_vertnode: wp.array[wp.vec4i],
+  flex_vertweight: wp.array[wp.vec4],
   flex_elem: wp.array[int],
   flex_vert0: wp.array[wp.vec3],
   flex_rod_has_twist: wp.array[bool],
@@ -516,6 +510,16 @@ def eff_tendon_possible(
   tendon_dampingpoly: wp.array2d[wp.vec2],
   worldid: int,
   tenid: int,
+) -> bool: ...
+@wp.func
+def capstan_bend_active(
+  ten_Jslip_in: wp.array2d[float],
+  cap_beta_in: wp.array2d[float],
+  worldid: int,
+  capadr: int,
+  slipadr: int,
+  rownnz: int,
+  bend: int,
 ) -> bool: ...
 @wp.func
 def eff_actuator_possible(

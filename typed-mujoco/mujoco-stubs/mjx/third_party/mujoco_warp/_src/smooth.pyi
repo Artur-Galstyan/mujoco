@@ -69,7 +69,13 @@ def rne(
 def transform_force(
   force: wp.vec3, torque: wp.vec3, offset: wp.vec3
 ) -> wp.spatial_vectorf: ...
-def rne_postconstraint(m: Model, d: Data) -> None: ...
+def rne_postconstraint(
+  m: Model,
+  d: Data,
+  ten_frc: wp.array | None = ...,
+  cfrc_body: wp.array | None = ...,
+  cap_f: wp.array | None = ...,
+) -> None: ...
 def tendon_bias(m: Model, d: Data, qfrc: wp.array[float]) -> None:
   """Add bias force due to tendon armature."""
 
@@ -77,6 +83,13 @@ def com_vel(m: Model, d: Data) -> None: ...
 def transmission(m: Model, d: Data) -> None:
   """Computes actuator/transmission lengths and moments."""
 
+def solve_LD_diag(
+  m: Model,
+  d: Data,
+  D: wp.array2d[float],
+  x: wp.array2d[float],
+  y: wp.array2d[float],
+) -> None: ...
 def solve_LD(
   m: Model,
   d: Data,
@@ -107,9 +120,8 @@ def factor_solve_i(
   x: wp.array[float],
   y: wp.array[float],
   store_factor: bool = ...,
-) -> None:
-  """Factorizes and solves the inertia-like linear system."""
-
+  x_scratch: wp.array | None = ...,
+) -> None: ...
 def factor_solve_lu(
   m: Model,
   d: Data,
@@ -119,8 +131,6 @@ def factor_solve_lu(
 ) -> None:
   """Factorize and solve non-symmetric implicit system: qacc = A \\ qfrc."""
 
-def subtree_vel(m: Model, d: Data) -> None:
-  """Computes subtree linear velocity and angular momentum."""
-
+def subtree_vel(m: Model, d: Data, body_mom: wp.array | None = ...) -> None: ...
 def tendon(m: Model, d: Data) -> None:
   """Computes tendon lengths and moments."""

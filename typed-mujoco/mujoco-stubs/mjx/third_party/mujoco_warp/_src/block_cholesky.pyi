@@ -17,6 +17,7 @@ import warp as wp
 
 @wp.func
 def solve_search_sums(grad: float, solution: float) -> wp.vec2: ...
+def create_newton_tile_func(tile_size: int) -> wp.Function: ...
 def create_blocked_cholesky_factorize_solve_func(
   block_size: int, matrix_size_static: int, vector_size_static: int = 0
 ) -> wp.Function: ...
@@ -24,7 +25,10 @@ def create_blocked_cholesky_augmented_factorize_solve_func(
   block_size: int, matrix_size_static: int
 ) -> wp.Function: ...
 def create_blocked_cholesky_augmented_factorize_solve_newton_func(
-  block_size: int, matrix_size_static: int, vector_size_static: int
+  block_size: int,
+  matrix_size_static: int,
+  vector_size_static: int,
+  pool_tile: int = 0,
 ) -> wp.Function: ...
 def create_blocked_cholesky_solve_func(
   block_size: int, matrix_size_static: int
@@ -39,6 +43,13 @@ def create_blocked_cholesky_sparse_tiles_factorize_solve_func(
 ) -> wp.Function: ...
 def create_blocked_cholesky_sparse_tiles_factorize_solve_newton_func(
   block_size: int, matrix_size_static: int, vector_size_static: int
+) -> wp.Function: ...
+def create_blocked_cholesky_sparse_tiles_solve_func(
+  block_size: int,
+  matrix_size_static: int,
+  vector_size_static: int,
+  with_newton_decrement: bool = False,
+  forward: bool = True,
 ) -> wp.Function: ...
 def create_blocked_cholesky_sparse_tiles_solve_newton_func(
   block_size: int, matrix_size_static: int, vector_size_static: int

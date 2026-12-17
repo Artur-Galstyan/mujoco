@@ -127,6 +127,11 @@ class FfiKernel:
 
 class FfiCallDesc:
   static_inputs: dict[str, object]
+  device_descs: dict[int, FfiDeviceCallDesc]
+  def __init__(self, static_inputs: dict[str, object]) -> None: ...
+  def for_device(self, device_ordinal: int) -> FfiDeviceCallDesc: ...
+
+class FfiDeviceCallDesc:
   capture: wp.ScopedCapture | None
   input_staging_arrays: list[wp.array[Any]] | None
   output_staging_arrays: list[wp.array[Any]] | None
@@ -148,7 +153,7 @@ class FfiCallDesc:
   memcpy_dsts: ctypes.Array[ctypes.c_void_p]
   memcpy_sizes: ctypes.Array[ctypes.c_size_t]
   memcpy_kinds: ctypes.Array[ctypes.c_int]
-  def __init__(self, static_inputs: dict[str, object]) -> None: ...
+  def __init__(self) -> None: ...
 
 class FfiCallable:
   func: Callable[..., None]

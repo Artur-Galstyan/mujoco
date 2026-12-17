@@ -124,6 +124,8 @@ class ModelSequences:
 
 def timeseries2array(
   control_signal: timeseries.TimeSeries | Sequence[timeseries.TimeSeries],
+  model: mujoco.MjModel | None = None,
+  ctrl_mapping: timeseries.SignalMappingType | None = None,
 ) -> tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]:
   """Convert control TimeSeries to stacked arrays, dropping the last step."""
 

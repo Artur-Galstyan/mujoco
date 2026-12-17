@@ -21,6 +21,12 @@ from mujoco.studio import messages
 
 Handler: TypeAlias = Callable[..., Any]
 HandlerWrapper: TypeAlias = Callable[[Any, Handler], Handler]
+CallbackWrapper: TypeAlias = Callable[
+  [Any, Callable[[], None], str], Callable[[], None]
+]
+
+class HandledPluginError(Exception):
+  """Raised after a wrapped deferred callback already logged its exception."""
 
 class PrioritizedHandler(NamedTuple):
   """A registered handler and its priority; higher priorities run first."""
@@ -36,7 +42,21 @@ class PluginRegistry:
     type[messages.Message] | tuple[str, str], list[PrioritizedHandler]
   ]
   def __init__(self, plugins: list[Any] | None = None) -> None: ...
-  def rebuild_handlers(self, wrap: HandlerWrapper | None = None) -> None:
+  def rebuild_handlers(
+    self,
+    wrap: HandlerWrapper | None = None,
+    *,
+    wrap_callback: CallbackWrapper | None = None,
+  ) -> None:
     """Discover and register handlers for all plugins."""
-  def dispatch(self, message: messages.Message) -> None:
+  def wrap_callback(
+    self, plugin: Any, fn: Callable[[], None], name: str
+  ) -> Callable[[], None]:
+    """Wrap a plugin's deferred callback if a callback wrapper is installed."""
+  def dispatch(
+    self,
+    message: messages.Message,
+    *,
+    on_handled_error: Callable[[], None] | None = None,
+  ) -> None:
     """Dispatch a message to registered handlers in priority order."""

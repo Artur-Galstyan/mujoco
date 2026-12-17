@@ -31,6 +31,9 @@ class UiSession(Protocol):
 def bind_public_socket(host: str, port: int = 0) -> socket.socket:
   """Bind (but do not listen on) the public HTTP listening socket."""
 
+def validate_max_spectators(max_spectators: int) -> None:
+  """Validate a spectator limit for WebServer."""
+
 class WebServer:
   """The Web Viewer's single-port server."""
 
@@ -48,6 +51,7 @@ class WebServer:
     static_files_dir: str | None = None,
     mjb_data: bytes | None = None,
     drop_queue: queue.Queue[dict[str, bytes]] | None = None,
+    max_spectators: int = ...,
   ) -> None: ...
   def update_state(self, payload: bytes) -> None:
     """Publish the latest state payload."""
@@ -71,10 +75,14 @@ class WebServer:
     """Record a UI theme picked by the controller browser."""
   def pop_theme(self) -> str | None:
     """Return and clear any UI theme picked by the controller browser."""
+  def send_theme(self, theme: str) -> None:
+    """Set Studio's active theme and wake /ui to push it to the controller."""
   def set_client_camera(self, camera: bytes) -> None:
     """Record the latest camera sent by the controlling browser."""
   def take_client_camera(self) -> bytes | None:
     """Return the camera the controller last sent, once; else None."""
+  def update_batch_fields(self, fields: bytes | None) -> None:
+    """Swap the per-simulation model fields served at /model?batch_fields."""
   def start(self) -> None:
     """Start the server on a background daemon thread."""
   def stop(self, reason: str = '') -> None:

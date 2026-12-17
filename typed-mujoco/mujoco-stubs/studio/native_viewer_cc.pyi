@@ -18,6 +18,7 @@ from mujoco import (
   MjvPerturb,
   mjrf,
 )
+from mujoco.studio.batch import BatchView
 
 class ImguiBridge:
   def __init__(self, ctx: mjrf.Context, scene: mjrf.Scene) -> None: ...
@@ -26,7 +27,7 @@ class ImguiBridge:
     self, tex_id: int, img: str | bytes, width: int, height: int, bpp: int
   ) -> int: ...
 
-class ModelScene:
+class BatchedModelScene:
   def __init__(
     self, ctx: mjrf.Context, scene: mjrf.Scene, model: MjModel
   ) -> None: ...
@@ -39,7 +40,8 @@ class ModelScene:
     perturb: MjvPerturb,
     camera: MjvCamera,
     vis_options: MjvOption,
-    extra_geoms: Iterable[MjvGeom],
+    extra_geoms: Iterable[MjvGeom] = (),
+    batch: BatchView | None = None,
   ) -> None: ...
   def get_headlight_intensity(self) -> float: ...
 

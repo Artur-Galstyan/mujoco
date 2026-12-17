@@ -95,6 +95,7 @@ __all__: list[str] = [
   'mjtState',
   'mjtStereo',
   'mjtTendon',
+  'mjtTendonRef',
   'mjtTexture',
   'mjtTextureRole',
   'mjtTimer',
@@ -324,6 +325,8 @@ class mjtEnableBit:
 
     mjENBL_SPECULATIVE
 
+    mjENBL_PRIMALNOSLIP
+
     mjNENABLE
   """
 
@@ -334,6 +337,7 @@ class mjtEnableBit:
   mjENBL_INVDISCRETE: typing.ClassVar[mjtEnableBit]
   mjENBL_IPC: typing.ClassVar[mjtEnableBit]
   mjENBL_OVERRIDE: typing.ClassVar[mjtEnableBit]
+  mjENBL_PRIMALNOSLIP: typing.ClassVar[mjtEnableBit]
   mjENBL_SLEEP: typing.ClassVar[mjtEnableBit]
   mjENBL_SPECULATIVE: typing.ClassVar[mjtEnableBit]
   mjNENABLE: typing.ClassVar[mjtEnableBit]
@@ -1328,6 +1332,152 @@ class mjtTendon:
   ) -> float: ...
   @typing.overload
   def __ne__(self, other: mjtTendon) -> bool: ...
+  @typing.overload
+  def __ne__(
+    self, other: typing.SupportsInt | typing.SupportsIndex
+  ) -> bool: ...
+  @typing.overload
+  def __ne__(self, other: object) -> bool: ...
+  def __neg__(self) -> int: ...
+  def __or__(self, arg0: typing.SupportsInt | typing.SupportsIndex) -> int: ...
+  @typing.overload
+  def __radd__(
+    self, arg0: typing.SupportsInt | typing.SupportsIndex
+  ) -> int: ...
+  @typing.overload
+  def __radd__(
+    self, arg0: typing.SupportsFloat | typing.SupportsIndex
+  ) -> float: ...
+  def __rand__(
+    self, arg0: typing.SupportsInt | typing.SupportsIndex
+  ) -> int: ...
+  @typing.overload
+  def __rfloordiv__(
+    self, arg0: typing.SupportsInt | typing.SupportsIndex
+  ) -> int: ...
+  @typing.overload
+  def __rfloordiv__(
+    self, arg0: typing.SupportsFloat | typing.SupportsIndex
+  ) -> float: ...
+  @typing.overload
+  def __rmod__(
+    self, arg0: typing.SupportsInt | typing.SupportsIndex
+  ) -> int: ...
+  @typing.overload
+  def __rmod__(
+    self, arg0: typing.SupportsFloat | typing.SupportsIndex
+  ) -> float: ...
+  @typing.overload
+  def __rmul__(
+    self, arg0: typing.SupportsInt | typing.SupportsIndex
+  ) -> int: ...
+  @typing.overload
+  def __rmul__(
+    self, arg0: typing.SupportsFloat | typing.SupportsIndex
+  ) -> float: ...
+  def __ror__(self, arg0: typing.SupportsInt | typing.SupportsIndex) -> int: ...
+  def __rshift__(
+    self, arg0: typing.SupportsInt | typing.SupportsIndex
+  ) -> int: ...
+  @typing.overload
+  def __rsub__(
+    self, arg0: typing.SupportsInt | typing.SupportsIndex
+  ) -> int: ...
+  @typing.overload
+  def __rsub__(
+    self, arg0: typing.SupportsFloat | typing.SupportsIndex
+  ) -> float: ...
+  def __rtruediv__(
+    self, arg0: typing.SupportsFloat | typing.SupportsIndex
+  ) -> float: ...
+  def __rxor__(
+    self, arg0: typing.SupportsInt | typing.SupportsIndex
+  ) -> int: ...
+  def __setstate__(
+    self, state: typing.SupportsInt | typing.SupportsIndex
+  ) -> None: ...
+  @typing.overload
+  def __sub__(self, arg0: typing.SupportsInt | typing.SupportsIndex) -> int: ...
+  @typing.overload
+  def __sub__(
+    self, arg0: typing.SupportsFloat | typing.SupportsIndex
+  ) -> float: ...
+  def __truediv__(
+    self, arg0: typing.SupportsFloat | typing.SupportsIndex
+  ) -> float: ...
+  def __xor__(self, arg0: typing.SupportsInt | typing.SupportsIndex) -> int: ...
+  @property
+  def name(self) -> str: ...
+  @property
+  def value(self) -> int: ...
+
+class mjtTendonRef:
+  """
+  Members:
+
+    mjTENREF_MEAN
+
+    mjTENREF_FIRST
+
+    mjTENREF_LAST
+  """
+
+  __members__: typing.ClassVar[dict[str, mjtTendonRef]]
+  mjTENREF_FIRST: typing.ClassVar[mjtTendonRef]
+  mjTENREF_LAST: typing.ClassVar[mjtTendonRef]
+  mjTENREF_MEAN: typing.ClassVar[mjtTendonRef]
+  @typing.overload
+  def __add__(self, arg0: typing.SupportsInt | typing.SupportsIndex) -> int: ...
+  @typing.overload
+  def __add__(
+    self, arg0: typing.SupportsFloat | typing.SupportsIndex
+  ) -> float: ...
+  def __and__(self, arg0: typing.SupportsInt | typing.SupportsIndex) -> int: ...
+  @typing.overload
+  def __eq__(self, other: mjtTendonRef) -> bool: ...
+  @typing.overload
+  def __eq__(
+    self, other: typing.SupportsInt | typing.SupportsIndex
+  ) -> bool: ...
+  @typing.overload
+  def __eq__(self, other: object) -> bool: ...
+  @typing.overload
+  def __floordiv__(
+    self, arg0: typing.SupportsInt | typing.SupportsIndex
+  ) -> int: ...
+  @typing.overload
+  def __floordiv__(
+    self, arg0: typing.SupportsFloat | typing.SupportsIndex
+  ) -> float: ...
+  def __getstate__(self) -> int: ...
+  def __hash__(self) -> int: ...
+  def __index__(self) -> int: ...
+  @typing.overload
+  def __init__(
+    self, value: typing.SupportsInt | typing.SupportsIndex
+  ) -> None: ...
+  @typing.overload
+  def __init__(
+    self, value: typing.SupportsInt | typing.SupportsIndex
+  ) -> None: ...
+  def __int__(self) -> int: ...
+  def __lshift__(
+    self, arg0: typing.SupportsInt | typing.SupportsIndex
+  ) -> int: ...
+  @typing.overload
+  def __mod__(self, arg0: typing.SupportsInt | typing.SupportsIndex) -> int: ...
+  @typing.overload
+  def __mod__(
+    self, arg0: typing.SupportsFloat | typing.SupportsIndex
+  ) -> float: ...
+  @typing.overload
+  def __mul__(self, arg0: typing.SupportsInt | typing.SupportsIndex) -> int: ...
+  @typing.overload
+  def __mul__(
+    self, arg0: typing.SupportsFloat | typing.SupportsIndex
+  ) -> float: ...
+  @typing.overload
+  def __ne__(self, other: mjtTendonRef) -> bool: ...
   @typing.overload
   def __ne__(
     self, other: typing.SupportsInt | typing.SupportsIndex
@@ -6259,6 +6409,8 @@ class mjtConstraint:
     mjCNSTR_CONTACT_PYRAMIDAL
 
     mjCNSTR_CONTACT_ELLIPTIC
+
+    mjCNSTR_FRICTION_CAPSTAN
   """
 
   __members__: typing.ClassVar[dict[str, mjtConstraint]]
@@ -6266,6 +6418,7 @@ class mjtConstraint:
   mjCNSTR_CONTACT_FRICTIONLESS: typing.ClassVar[mjtConstraint]
   mjCNSTR_CONTACT_PYRAMIDAL: typing.ClassVar[mjtConstraint]
   mjCNSTR_EQUALITY: typing.ClassVar[mjtConstraint]
+  mjCNSTR_FRICTION_CAPSTAN: typing.ClassVar[mjtConstraint]
   mjCNSTR_FRICTION_DOF: typing.ClassVar[mjtConstraint]
   mjCNSTR_FRICTION_TENDON: typing.ClassVar[mjtConstraint]
   mjCNSTR_LIMIT_JOINT: typing.ClassVar[mjtConstraint]

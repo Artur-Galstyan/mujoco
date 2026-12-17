@@ -25,26 +25,37 @@ from mujoco.mjx.third_party.mujoco_warp._src.types import (
   mat63,
   mat66,
   vec6,
+  vec6i,
 )
 
-_EfmContact: TypeAlias = tuple[
-  wp.array[int],
-  wp.array[float],
-  wp.array[float],
-  wp.array[float],
-  wp.array[int],
-]
 _FlexScratch: TypeAlias = tuple[wp.array[wp.vec3], wp.array[wp.vec3]]
 
-@wp.func
-def flex_bend_convex(
-  flex_bending: wp.array[float], bend_offset: int
-) -> bool: ...
-def flex_passive_contact(m: Model) -> bool: ...
 @wp.func
 def geom_semiaxes(size: wp.vec3, geom_type: int) -> wp.vec3: ...
 @wp.func
 def ellipsoid_max_moment(size: wp.vec3, dir: int) -> float: ...
+@wp.func
+def wrap_angle(a: float) -> float: ...
+@wp.func
+def dihedral_angle_grad(
+  x0: wp.vec3, x1: wp.vec3, x2: wp.vec3, x3: wp.vec3
+) -> tuple[bool, float, mat43]: ...
+@wp.func
+def shell_bend_patch(
+  flex_edgeflap: wp.array[wp.vec2i],
+  elem: wp.vec3i,
+  eedge: wp.vec3i,
+  edgeadr: int,
+) -> tuple[int, vec6i]: ...
+@wp.func
+def shell_bend_edge_grad(
+  vpos: mat63,
+  np_: int,
+  patch: vec6i,
+  edge: wp.vec2i,
+  flap: wp.vec2i,
+  opp_expected: int,
+) -> tuple[bool, float, mat63]: ...
 @wp.func
 def stretch_edge_endpoints(
   dim: int,
@@ -90,6 +101,18 @@ def stretch_stiffness(
   padr: int,
   nedge: int,
 ) -> tuple[mat66, vec6]: ...
+@wp.func
+def cage_stretch_stiffness(
+  flex_stiffness: wp.array[float],
+  flex_cageedgelen0: wp.array[float],
+  plastic_in: wp.array2d[float],
+  vert_xpos: mat43,
+  te: wp.vec3i,
+  worldid: int,
+  stiffness_adr: int,
+  edge_adr: int,
+  padr: int,
+) -> tuple[mat63, mat66, vec6]: ...
 @wp.func
 def stretch_stiffness_block(
   metric: mat66,
@@ -158,9 +181,17 @@ def flex_scatter_vert(
 def eval_rod_chains(m: Model, d: Data) -> None: ...
 @wp.func
 def rod_stencil(
+  flex_vertnum: wp.array[int],
+  flex_edgenum: wp.array[int],
+  flex_plasticadr: wp.array[int],
+  flex_plasticmode: wp.array[int],
   flex_bending: wp.array[float],
+  flex_rod_has_twist: wp.array[bool],
+  plastic_in: wp.array2d[float],
   flexvert_xpos_in: wp.array[wp.vec3],
   worldid: int,
+  f: int,
+  h: int,
   vbase: int,
   adr: int,
 ) -> tuple[
@@ -246,8 +277,5 @@ def flex_rod_mul(
   non_simple_only: bool = ...,
   skip: wp.array[bool] | None = ...,
 ) -> None: ...
-def build_efm_contact(m: Model, d: Data, rebuild: bool = ...) -> _EfmContact:
-  """Allocates and builds rank-1 passive flex contact metric terms."""
-
 def passive(m: Model, d: Data) -> None:
   """Adds all passive forces."""

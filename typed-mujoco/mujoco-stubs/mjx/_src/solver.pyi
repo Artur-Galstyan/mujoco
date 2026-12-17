@@ -40,8 +40,13 @@ class Context(PyTreeNode):
   dm: jax.Array
   u: jax.Array
   h: jax.Array
+  cap_cost: jax.Array
+  cap_sig: tuple[jax.Array, ...]
+  cap_ok: tuple[jax.Array, ...]
 
   @classmethod
-  def create(cls, m: Model, d: Data, grad: bool = True) -> Context: ...
+  def create(
+    cls, m: Model, d: Data, grad: bool = True, use_while_gate: bool = False
+  ) -> Context: ...
 
 def solve(m: Model, d: Data) -> Data: ...

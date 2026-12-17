@@ -31,6 +31,13 @@ class InitEvent(messages.Event):
   app: App
 
 @dataclasses.dataclass
+class HostedGuiConfig:
+  """Per-hosted-GUI startup visibility and dock override."""
+
+  open: bool | None = None
+  dock: str | None = None
+
+@dataclasses.dataclass
 class Config:
   """Configure the studio_app App."""
 
@@ -42,6 +49,8 @@ class Config:
   show_view_gizmo: bool = True
   show_status_bar: bool = True
   show_inspector: bool = True
+  hosted_guis: dict[str, HostedGuiConfig] = ...
+  hosted_gui_default_dock: str = 'right'
 
 class App(plugin.ViewerPlugin):
   """Wrap a Viewer and add Studio UI/UX."""
@@ -87,5 +96,9 @@ class App(plugin.ViewerPlugin):
     """Return True if the application should continue running."""
   def update(self) -> None:
     """Update the simulation and handle user input."""
+  def set_active_sim(self, index: int) -> None:
+    """Switch the viewer and the sim side to another sim of the batch."""
+  def batch_gui(self) -> None:
+    """Controls for the simulations of the batch."""
   def build_gui(self) -> None:
     """Emit the full Studio UI."""

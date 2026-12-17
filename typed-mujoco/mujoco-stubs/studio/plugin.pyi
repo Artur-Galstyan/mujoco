@@ -18,11 +18,14 @@ import os
 from collections.abc import Iterable
 from typing import TypeAlias
 
-from mujoco.studio import viewer_handle, viewer_protocol
+from mujoco.studio import messages, viewer_handle, viewer_protocol
 
 SimInitEvent = viewer_handle.SimInitEvent
 ViewerInitEvent = viewer_protocol.ViewerInitEvent
 ThemeEvent = viewer_protocol.ThemeEvent
+BuildGuiFn = messages.BuildGuiFn
+GuiShapeHint = messages.GuiShapeHint
+HostedGui = messages.HostedGui
 
 PLUGIN_PACKAGE: str
 
@@ -43,6 +46,16 @@ class ViewerPlugin:
   def viewer(self) -> viewer_protocol.Viewer: ...
   @viewer.setter
   def viewer(self, value: viewer_protocol.Viewer | None) -> None: ...
+  def submit_hosted_gui(
+    self,
+    name: str,
+    build_gui: BuildGuiFn,
+    *,
+    default_open: bool = True,
+    description: str = '',
+    shape_hint: GuiShapeHint | None = None,
+  ) -> HostedGui:
+    """Queue an app-hosted GUI (see Viewer.submit_hosted_gui)."""
 
 Plugin: TypeAlias = SimPlugin | ViewerPlugin
 

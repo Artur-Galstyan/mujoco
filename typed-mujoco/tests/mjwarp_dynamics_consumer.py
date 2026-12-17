@@ -74,7 +74,7 @@ def check_solver(m: Model, d: Data, ctx: SolverContext) -> None:
   inv_ctx = solver.create_inverse_context(m, d)
   assert_type(inv_ctx, InverseContext)
   assert_type(solver.init_context(m, d, ctx), None)
-  solver.init_context(m, d, inv_ctx, grad=False, compact=True)
+  solver.init_context(m, d, inv_ctx, grad=False)
   solver.solve(m, d)
   solver.noslip(m, d)
   assert_type(constraint.make_constraint(m, d), None)
@@ -82,17 +82,6 @@ def check_solver(m: Model, d: Data, ctx: SolverContext) -> None:
 
 
 def check_passive(m: Model, d: Data, vec: wp.array[float]) -> None:
-  efm_con = passive.build_efm_contact(m, d)
-  assert_type(
-    efm_con,
-    tuple[
-      wp.array[int],
-      wp.array[float],
-      wp.array[float],
-      wp.array[float],
-      wp.array[int],
-    ],
-  )
   scratch = passive.flex_stretch_scratch(m, d)
   assert_type(scratch, tuple[wp.array[wp.vec3], wp.array[wp.vec3]])
   passive.flex_stretch_mul(m, d, vec, vec, scratch=scratch)
@@ -149,7 +138,7 @@ def check_support(m: Model, d: Data, vec: wp.array[float]) -> None:
   support.contact_force(m, d, body, True, wp.zeros(1, dtype=wp.spatial_vectorf))
   assert_type(support.MAX_INTERP_BODIES, int)
   assert_type(support.mul_m_kernel(True), wp.Kernel)
-  assert_type(support.mul_m_dense(6, False), wp.Kernel)
+  assert_type(support.mul_m_kernel_func(True), wp.Function)
   assert_type(support.contact_force_kernel, wp.Kernel)
   assert_type(support.flex_phi(0.5, 1, 2), float)
   assert_type(support.mat33_to_quat_polar(wp.mat33()), wp.quat)

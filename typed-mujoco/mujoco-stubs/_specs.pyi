@@ -386,12 +386,14 @@ class MjSpec:
     | None = None,
     margin: typing.SupportsFloat | typing.SupportsIndex | None = None,
     gap: typing.SupportsFloat | typing.SupportsIndex | None = None,
+    adhesion: typing.SupportsFloat | typing.SupportsIndex | None = None,
+    adhesionside: typing.SupportsInt | typing.SupportsIndex | None = None,
+    ipc: typing.SupportsInt | typing.SupportsIndex | None = None,
     dim: typing.SupportsInt | typing.SupportsIndex | None = None,
     radius: typing.SupportsFloat | typing.SupportsIndex | None = None,
     size: _ScalarOrArray | None = None,
     flatskin: typing.SupportsInt | typing.SupportsIndex | None = None,
     selfcollide: typing.SupportsInt | typing.SupportsIndex | None = None,
-    passive: typing.SupportsInt | typing.SupportsIndex | None = None,
     activelayers: typing.SupportsInt | typing.SupportsIndex | None = None,
     group: typing.SupportsInt | typing.SupportsIndex | None = None,
     edgestiffness: typing.SupportsFloat | typing.SupportsIndex | None = None,
@@ -452,12 +454,14 @@ class MjSpec:
       solimp: list[float]
       margin: float
       gap: float
+      adhesion: float
+      adhesionside: int
+      ipc: int
       dim: int
       radius: float
       size: Optional[list[float]]
       flatskin: int
       selfcollide: int
-      passive: int
       activelayers: int
       group: int
       edgestiffness: float
@@ -606,6 +610,7 @@ class MjSpec:
     inertia: typing.SupportsInt | typing.SupportsIndex | None = None,
     smoothnormal: typing.SupportsInt | typing.SupportsIndex | None = None,
     needsdf: typing.SupportsInt | typing.SupportsIndex | None = None,
+    needhull: typing.SupportsInt | typing.SupportsIndex | None = None,
     maxhullvert: typing.SupportsInt | typing.SupportsIndex | None = None,
     uservert: collections.abc.Sequence[
       typing.SupportsFloat | typing.SupportsIndex
@@ -655,6 +660,7 @@ class MjSpec:
       inertia: int
       smoothnormal: int
       needsdf: int
+      needhull: int
       maxhullvert: int
       uservert: list[float]
       usernormal: list[float]
@@ -870,6 +876,7 @@ class MjSpec:
     springyield: typing.SupportsFloat | typing.SupportsIndex | None = None,
     damping: _ScalarOrArray | None = None,
     frictionloss: typing.SupportsFloat | typing.SupportsIndex | None = None,
+    tensionref: typing.SupportsInt | typing.SupportsIndex | None = None,
     solref_friction: collections.abc.Sequence[
       typing.SupportsFloat | typing.SupportsIndex
     ]
@@ -917,6 +924,7 @@ class MjSpec:
       springyield: float
       damping: Optional[list[float]]
       frictionloss: float
+      tensionref: int
       solref_friction: list[float]
       solimp_friction: list[float]
       armature: float
@@ -3251,6 +3259,7 @@ class MjsMesh:
   info: str
   material: str
   name: str
+  needhull: bool
   needsdf: bool
   plugin: MjsPlugin
   smoothnormal: bool
@@ -3786,13 +3795,27 @@ class MjsCamera:
   def userdata(self, arg1: numpy.typing.ArrayLike) -> None: ...
 
 class MjsFlex:
+  classname: MjsDefault
   flatskin: bool
   info: str
+  ipc: bool
   name: str
   @property
   def activelayers(self) -> int: ...
   @activelayers.setter
   def activelayers(
+    self, arg1: typing.SupportsInt | typing.SupportsIndex
+  ) -> None: ...
+  @property
+  def adhesion(self) -> float: ...
+  @adhesion.setter
+  def adhesion(
+    self, arg1: typing.SupportsFloat | typing.SupportsIndex
+  ) -> None: ...
+  @property
+  def adhesionside(self) -> int: ...
+  @adhesionside.setter
+  def adhesionside(
     self, arg1: typing.SupportsInt | typing.SupportsIndex
   ) -> None: ...
   @property
@@ -3913,12 +3936,6 @@ class MjsFlex:
   def order(self) -> int: ...
   @order.setter
   def order(self, arg1: typing.SupportsInt | typing.SupportsIndex) -> None: ...
-  @property
-  def passive(self) -> int: ...
-  @passive.setter
-  def passive(
-    self, arg1: typing.SupportsInt | typing.SupportsIndex
-  ) -> None: ...
   @property
   def poisson(self) -> float: ...
   @poisson.setter
@@ -4393,6 +4410,12 @@ class MjsTendon:
   ]: ...
   @stiffness.setter
   def stiffness(self, arg1: numpy.typing.ArrayLike) -> None: ...
+  @property
+  def tensionref(self) -> mujoco._enums.mjtTendonRef: ...
+  @tensionref.setter
+  def tensionref(
+    self, arg1: typing.SupportsInt | typing.SupportsIndex
+  ) -> None: ...
   @property
   def userdata(self) -> MjDoubleVec: ...
   @userdata.setter
@@ -4884,6 +4907,12 @@ class MjsOrientation:
 
 class MjsWrap:
   info: str
+  @property
+  def capstan(self) -> float: ...
+  @capstan.setter
+  def capstan(
+    self, arg1: typing.SupportsFloat | typing.SupportsIndex
+  ) -> None: ...
   @property
   def coef(self) -> float | None: ...
   @property

@@ -173,4 +173,6 @@ def rays(
   geomid: wp.array[int],
   normal: wp.array[wp.vec3],
   rc: RenderContext | None = ...,
+  mask: wp.array | None = ...,
+  mask_id: wp.array | None = ...,
 ) -> None: ...

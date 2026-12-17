@@ -36,6 +36,19 @@ class PauseState:
   @property
   def value(self) -> int: ...
 
+class OthersVisibility:
+  __members__: ClassVar[dict[str, OthersVisibility]]
+  HIDDEN: ClassVar[OthersVisibility]
+  VISIBLE: ClassVar[OthersVisibility]
+  TRANSPARENT: ClassVar[OthersVisibility]
+  def __init__(self, value: int) -> None: ...
+  def __int__(self) -> int: ...
+  def __index__(self) -> int: ...
+  @property
+  def name(self) -> str: ...
+  @property
+  def value(self) -> int: ...
+
 class StepControl:
   """Physics step timing, pause state, speed, and noise controls."""
 

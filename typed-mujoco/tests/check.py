@@ -92,7 +92,7 @@ def installed_stubs() -> Path:
     'project'
   ]
   version = project['version']
-  assert version.startswith('4.1.0.'), version
+  assert version.startswith('4.2.0.'), version
   assert companion.version == version, companion.version
   assert companion.metadata['Requires-Python'] == project['requires-python']
   dependency = f'mujoco>={version.rsplit(".", 1)[0]}'

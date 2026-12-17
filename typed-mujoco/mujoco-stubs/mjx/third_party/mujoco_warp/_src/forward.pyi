@@ -19,11 +19,44 @@ import warp as wp
 from mujoco.mjx.third_party.mujoco_warp._src.types import (
   Data,
   Model,
+  mat66,
+  vec10,
 )
 
+@wp.func
+def next_position(
+  qpos_in: wp.array2d[float],
+  jnttype: int,
+  qpos_adr: int,
+  timestep: float,
+  worldid: int,
+  qvel_lin: wp.vec3,
+  qvel_ang: wp.vec3,
+  qpos_out: wp.array2d[float],
+) -> None: ...
+@wp.func
+def next_velocity(
+  qvel_in: wp.array2d[float],
+  worldid: int,
+  dofid: int,
+  timestep: float,
+  qacc_val: float,
+  qacc_scale: float,
+  qvel_out: wp.array2d[float],
+) -> float: ...
 def check_discrete(m: Model) -> None:
   """Validate model configuration for discrete integrator."""
 
+def advance(
+  m: Model,
+  d: Data,
+  qacc: wp.array,
+  qvel: wp.array | None = ...,
+  act_dot: wp.array | None = ...,
+  check_badqacc: bool = ...,
+  qvel_end: wp.array | None = ...,
+  sensordata_delay: wp.array | None = ...,
+) -> None: ...
 def euler(m: Model, d: Data) -> None:
   """Euler integrator, semi-implicit in velocity."""
 
@@ -33,12 +66,24 @@ def rungekutta4(m: Model, d: Data) -> None:
 def implicit_free_body(
   m: Model,
   d: Data,
+  block: wp.array2d[mat66],
   vec_in: wp.array[float],
   vec_out: wp.array[float],
   solve: bool,
 ) -> None: ...
+def launch_discrete_free_gyro(
+  m: Model,
+  d: Data,
+  out: wp.array2d[float],
+  qacc: wp.array2d[float],
+  is_inverse: bool,
+  skip: wp.array | None = ...,
+) -> None: ...
 def implicit_qlu(
-  m: Model, d: Data, qLU: wp.array[float] | None = ...
+  m: Model,
+  d: Data,
+  qLU: wp.array[float] | None = ...,
+  free_block: wp.array2d[mat66] | None = ...,
 ) -> None: ...
 def implicit(m: Model, d: Data) -> None:
   """Integrates fully implicit in velocity."""
@@ -50,6 +95,9 @@ def fwd_position(m: Model, d: Data, factorize: bool = ...) -> None:
   """Position-dependent computations."""
 
 def needs_eq_com_vel(m: Model) -> bool: ...
+def fwd_position_rows(
+  m: Model, d: Data, factorize: bool, island_rows: bool
+) -> None: ...
 def fwd_velocity(
   m: Model,
   d: Data,
@@ -58,6 +106,10 @@ def fwd_velocity(
 ) -> None:
   """Velocity-dependent computations."""
 
+@wp.func
+def scalar_act_dot(
+  dyntype: int, dynprm: vec10, control: float, activation: float, period: float
+) -> float: ...
 def fwd_actuation(m: Model, d: Data) -> None:
   """Actuation-dependent computations."""
 

@@ -93,6 +93,7 @@ from mujoco.mjx.third_party.mujoco_warp._src.io import reset_data as reset_data
 from mujoco.mjx.third_party.mujoco_warp._src.io import (
   reset_data_keyframe as reset_data_keyframe,
 )
+from mujoco.mjx.third_party.mujoco_warp._src.ipc import ipc as ipc
 from mujoco.mjx.third_party.mujoco_warp._src.island import island as island
 from mujoco.mjx.third_party.mujoco_warp._src.passive import passive as passive
 from mujoco.mjx.third_party.mujoco_warp._src.ray import ray as ray
@@ -221,6 +222,12 @@ from mujoco.mjx.third_party.mujoco_warp._src.types import (
 )
 from mujoco.mjx.third_party.mujoco_warp._src.types import (
   SetConstGroup as SetConstGroup,
+)
+from mujoco.mjx.third_party.mujoco_warp._src.types import (
+  SleepPolicy as SleepPolicy,
+)
+from mujoco.mjx.third_party.mujoco_warp._src.types import (
+  SleepState as SleepState,
 )
 from mujoco.mjx.third_party.mujoco_warp._src.types import SolMix as SolMix
 from mujoco.mjx.third_party.mujoco_warp._src.types import (

@@ -12,8 +12,10 @@ import numpy as np
 from numpy import typing as npt
 
 from mujoco import MjModel, MjvCamera, MjvGeom, MjvOption, MjvPerturb
+from mujoco.studio.batch import BatchView
 
 MAX_EXTRA_GEOMS: int
+TAG_BATCH_STATES: int
 
 class ClientCameraMessage:
   @property
@@ -70,8 +72,15 @@ def serialize_state_payload(
   render_flags: Sequence[int] | npt.NDArray[np.uint8],
   extra_geoms: Iterable[MjvGeom],
   viewer_input: ViewerInputState,
+  extra_blocks: Sequence[tuple[int, bytes]] = [],
 ) -> bytes:
   """Serialize physics state and render state for the browser's state stream."""
 
 def max_state_payload_size(physics_bytes: int, /) -> int:
   """Get the payload capacity required for physics state of this byte size."""
+
+def pack_batch_model_fields(view: BatchView, model: MjModel) -> bytes:
+  """Pack the per-simulation model fields of a batch view."""
+
+def pack_batch_states(view: BatchView, model: MjModel) -> bytes:
+  """Pack the poses, layout and status of a batch view."""

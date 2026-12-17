@@ -29,6 +29,29 @@ class Range:
   min: float
   max: float
 
+class Rect:
+  @overload
+  def __init__(self) -> None: ...
+  @overload
+  def __init__(
+    self, x_min: float, x_max: float, y_min: float, y_max: float
+  ) -> None: ...
+  @overload
+  def __init__(self, x: Range, y: Range) -> None: ...
+  x: Range
+  y: Range
+  @overload
+  def Contains(self, p: Point) -> bool: ...
+  @overload
+  def Contains(self, x: float, y: float) -> bool: ...
+  def Size(self) -> Point: ...
+  @overload
+  def Clamp(self, p: Point) -> Point: ...
+  @overload
+  def Clamp(self, x: float, y: float) -> Point: ...
+  def Min(self) -> Point: ...
+  def Max(self) -> Point: ...
+
 def set_imgui_context(ptr: int) -> None: ...
 def set_implot_context(ptr: int) -> None: ...
 def CreateContext() -> int:
@@ -55,6 +78,7 @@ class Axis:
 
 class Flags:
   __members__: ClassVar[dict[str, Flags]]
+  None_: ClassVar[Flags]
   NoTitle: ClassVar[Flags]
   NoLegend: ClassVar[Flags]
   NoMouseText: ClassVar[Flags]
@@ -75,6 +99,7 @@ class Flags:
 
 class AxisFlags:
   __members__: ClassVar[dict[str, AxisFlags]]
+  None_: ClassVar[AxisFlags]
   NoLabel: ClassVar[AxisFlags]
   NoGridLines: ClassVar[AxisFlags]
   NoTickMarks: ClassVar[AxisFlags]
@@ -104,6 +129,7 @@ class AxisFlags:
 
 class SubplotFlags:
   __members__: ClassVar[dict[str, SubplotFlags]]
+  None_: ClassVar[SubplotFlags]
   NoTitle: ClassVar[SubplotFlags]
   NoLegend: ClassVar[SubplotFlags]
   NoMenus: ClassVar[SubplotFlags]
@@ -125,6 +151,7 @@ class SubplotFlags:
 
 class LegendFlags:
   __members__: ClassVar[dict[str, LegendFlags]]
+  None_: ClassVar[LegendFlags]
   NoButtons: ClassVar[LegendFlags]
   NoHighlightItem: ClassVar[LegendFlags]
   NoHighlightAxis: ClassVar[LegendFlags]
@@ -143,6 +170,7 @@ class LegendFlags:
 
 class MouseTextFlags:
   __members__: ClassVar[dict[str, MouseTextFlags]]
+  None_: ClassVar[MouseTextFlags]
   NoAuxAxes: ClassVar[MouseTextFlags]
   NoFormat: ClassVar[MouseTextFlags]
   ShowAlways: ClassVar[MouseTextFlags]
@@ -156,6 +184,7 @@ class MouseTextFlags:
 
 class DragToolFlags:
   __members__: ClassVar[dict[str, DragToolFlags]]
+  None_: ClassVar[DragToolFlags]
   NoCursors: ClassVar[DragToolFlags]
   NoFit: ClassVar[DragToolFlags]
   NoInputs: ClassVar[DragToolFlags]
@@ -170,6 +199,7 @@ class DragToolFlags:
 
 class ColormapScaleFlags:
   __members__: ClassVar[dict[str, ColormapScaleFlags]]
+  None_: ClassVar[ColormapScaleFlags]
   NoLabel: ClassVar[ColormapScaleFlags]
   Opposite: ClassVar[ColormapScaleFlags]
   Invert: ClassVar[ColormapScaleFlags]
@@ -183,6 +213,7 @@ class ColormapScaleFlags:
 
 class ItemFlags:
   __members__: ClassVar[dict[str, ItemFlags]]
+  None_: ClassVar[ItemFlags]
   NoLegend: ClassVar[ItemFlags]
   NoFit: ClassVar[ItemFlags]
   def __init__(self, value: int) -> None: ...
@@ -195,6 +226,7 @@ class ItemFlags:
 
 class LineFlags:
   __members__: ClassVar[dict[str, LineFlags]]
+  None_: ClassVar[LineFlags]
   Segments: ClassVar[LineFlags]
   Loop: ClassVar[LineFlags]
   SkipNaN: ClassVar[LineFlags]
@@ -210,6 +242,7 @@ class LineFlags:
 
 class ScatterFlags:
   __members__: ClassVar[dict[str, ScatterFlags]]
+  None_: ClassVar[ScatterFlags]
   NoClip: ClassVar[ScatterFlags]
   def __init__(self, value: int) -> None: ...
   def __int__(self) -> int: ...
@@ -221,6 +254,7 @@ class ScatterFlags:
 
 class StairsFlags:
   __members__: ClassVar[dict[str, StairsFlags]]
+  None_: ClassVar[StairsFlags]
   PreStep: ClassVar[StairsFlags]
   Shaded: ClassVar[StairsFlags]
   def __init__(self, value: int) -> None: ...
@@ -233,6 +267,7 @@ class StairsFlags:
 
 class ShadedFlags:
   __members__: ClassVar[dict[str, ShadedFlags]]
+  None_: ClassVar[ShadedFlags]
   def __init__(self, value: int) -> None: ...
   def __int__(self) -> int: ...
   def __index__(self) -> int: ...
@@ -243,6 +278,7 @@ class ShadedFlags:
 
 class BarsFlags:
   __members__: ClassVar[dict[str, BarsFlags]]
+  None_: ClassVar[BarsFlags]
   Horizontal: ClassVar[BarsFlags]
   def __init__(self, value: int) -> None: ...
   def __int__(self) -> int: ...
@@ -254,6 +290,7 @@ class BarsFlags:
 
 class BarGroupsFlags:
   __members__: ClassVar[dict[str, BarGroupsFlags]]
+  None_: ClassVar[BarGroupsFlags]
   Horizontal: ClassVar[BarGroupsFlags]
   Stacked: ClassVar[BarGroupsFlags]
   def __init__(self, value: int) -> None: ...
@@ -266,6 +303,7 @@ class BarGroupsFlags:
 
 class ErrorBarsFlags:
   __members__: ClassVar[dict[str, ErrorBarsFlags]]
+  None_: ClassVar[ErrorBarsFlags]
   Horizontal: ClassVar[ErrorBarsFlags]
   def __init__(self, value: int) -> None: ...
   def __int__(self) -> int: ...
@@ -277,6 +315,7 @@ class ErrorBarsFlags:
 
 class StemsFlags:
   __members__: ClassVar[dict[str, StemsFlags]]
+  None_: ClassVar[StemsFlags]
   Horizontal: ClassVar[StemsFlags]
   def __init__(self, value: int) -> None: ...
   def __int__(self) -> int: ...
@@ -288,6 +327,7 @@ class StemsFlags:
 
 class InfLinesFlags:
   __members__: ClassVar[dict[str, InfLinesFlags]]
+  None_: ClassVar[InfLinesFlags]
   Horizontal: ClassVar[InfLinesFlags]
   def __init__(self, value: int) -> None: ...
   def __int__(self) -> int: ...
@@ -299,6 +339,7 @@ class InfLinesFlags:
 
 class PieChartFlags:
   __members__: ClassVar[dict[str, PieChartFlags]]
+  None_: ClassVar[PieChartFlags]
   Normalize: ClassVar[PieChartFlags]
   IgnoreHidden: ClassVar[PieChartFlags]
   Exploding: ClassVar[PieChartFlags]
@@ -312,6 +353,7 @@ class PieChartFlags:
 
 class HeatmapFlags:
   __members__: ClassVar[dict[str, HeatmapFlags]]
+  None_: ClassVar[HeatmapFlags]
   ColMajor: ClassVar[HeatmapFlags]
   def __init__(self, value: int) -> None: ...
   def __int__(self) -> int: ...
@@ -323,6 +365,7 @@ class HeatmapFlags:
 
 class HistogramFlags:
   __members__: ClassVar[dict[str, HistogramFlags]]
+  None_: ClassVar[HistogramFlags]
   Horizontal: ClassVar[HistogramFlags]
   Cumulative: ClassVar[HistogramFlags]
   Density: ClassVar[HistogramFlags]
@@ -338,7 +381,7 @@ class HistogramFlags:
 
 class DigitalFlags:
   __members__: ClassVar[dict[str, DigitalFlags]]
-  ImPlotNone: ClassVar[DigitalFlags]
+  None_: ClassVar[DigitalFlags]
   def __init__(self, value: int) -> None: ...
   def __int__(self) -> int: ...
   def __index__(self) -> int: ...
@@ -349,6 +392,7 @@ class DigitalFlags:
 
 class ImageFlags:
   __members__: ClassVar[dict[str, ImageFlags]]
+  None_: ClassVar[ImageFlags]
   def __init__(self, value: int) -> None: ...
   def __int__(self) -> int: ...
   def __index__(self) -> int: ...
@@ -359,6 +403,7 @@ class ImageFlags:
 
 class TextFlags:
   __members__: ClassVar[dict[str, TextFlags]]
+  None_: ClassVar[TextFlags]
   Vertical: ClassVar[TextFlags]
   def __init__(self, value: int) -> None: ...
   def __int__(self) -> int: ...
@@ -370,6 +415,7 @@ class TextFlags:
 
 class DummyFlags:
   __members__: ClassVar[dict[str, DummyFlags]]
+  None_: ClassVar[DummyFlags]
   def __init__(self, value: int) -> None: ...
   def __int__(self) -> int: ...
   def __index__(self) -> int: ...
@@ -380,6 +426,7 @@ class DummyFlags:
 
 class Cond:
   __members__: ClassVar[dict[str, Cond]]
+  None_: ClassVar[Cond]
   Always: ClassVar[Cond]
   Once: ClassVar[Cond]
   def __init__(self, value: int) -> None: ...
@@ -462,6 +509,7 @@ class Scale:
 
 class Marker:
   __members__: ClassVar[dict[str, Marker]]
+  None_: ClassVar[Marker]
   Circle: ClassVar[Marker]
   Square: ClassVar[Marker]
   Diamond: ClassVar[Marker]
@@ -525,7 +573,6 @@ def SetupAxisTicks(
   labels: Iterable[str],
   keep_default: bool = False,
 ) -> None: ...
-def SetupAxisLinks(axis: Axis, link_min: float, link_max: float) -> None: ...
 def SetupAxisFormat(axis: Axis, fmt: str) -> None: ...
 def SetupAxisScale(axis: Axis, scale: Scale) -> None: ...
 def SetupAxisLimitsConstraints(
@@ -551,7 +598,6 @@ def SetupFinish() -> None: ...
 def SetNextAxisLimits(
   axis: Axis, v_min: float, v_max: float, cond: Cond = ...
 ) -> None: ...
-def SetNextAxisLinks(axis: Axis, link_min: float, link_max: float) -> None: ...
 def SetNextAxisToFit(axis: Axis) -> None: ...
 def SetNextAxesLimits(
   x_min: float, x_max: float, y_min: float, y_max: float, cond: Cond = ...

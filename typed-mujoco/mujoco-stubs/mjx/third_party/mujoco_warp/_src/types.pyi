@@ -30,7 +30,14 @@ MJ_MAXCONPAIR: int
 MJ_MINMU: float
 MJ_MINAWAKE: int
 FLEX_STIFFNESS_3D: int
-FLEX_INTERP_PHYS_JAC: bool
+SHELL_BEND_SIZE: int
+TILE_SIZE_CHOLESKY_LARGE: int
+CHOLESKY_LARGE_DIM: int
+SPARSE_BLOCK_CHOLESKY_DIM: int
+MAX_CAPBEND: int
+EFM_TREE_BLK_MAX: int
+EFM_TREE_BLK_CAP: int
+IPC_FLEX_ERRORS: tuple[str, ...]
 ROD_HINGE_SIZE: int
 MJ_MAX_EPAHORIZON: int
 MJ_MAX_EPAFACES: int
@@ -51,16 +58,25 @@ class BlockDim:
   nxn_broadphase: int = ...
   convex_ccd: int = ...
   flex_fps: int = ...
+  flex_broadphase_bounds: int = ...
+  flex_bvh_query: int = ...
   island_dsu: int = ...
+  flex_elasticity: int = ...
   ray: int = ...
   contact_sort: int = ...
   energy_vel_kinetic: int = ...
+  kinematics_branch: int = ...
+  cacc_branch: int = ...
+  comvel_branch: int = ...
   cholesky_factorize: int = ...
   cholesky_factorize_solve: int = ...
   cholesky_solve: int = ...
   small_cholesky: int = ...
   factor_LD_sparse_fused: int = ...
+  kinematics_lanes: int = ...
   solve_LD_sparse_fused: int = ...
+  spatial_geom_tendon: int = ...
+  spatial_tendon_wrap: int = ...
   update_gradient_cholesky: int = ...
   update_gradient_cholesky_blocked: int = ...
   update_gradient_JTDAJ_sparse: int = ...
@@ -68,15 +84,17 @@ class BlockDim:
   linesearch_iterative: int = ...
   update_constraint_qfrc_gradient_sparse_tiled: int = ...
   update_gradient_grad: int = ...
-  solve_beta_accumulate: int = ...
   solve_search_update_cg: int = ...
   solve_init_search_cg: int = ...
   contact_jac_tiled: int = ...
   noslip_solve: int = ...
+  solve_megakernel: int = ...
   warmstart_cost: int = ...
   contact_jac_sparse: int = ...
   eff_pcg: int = ...
   discrete_free_gyro: int = ...
+  ipc_merit: int = ...
+  ipc_publish: int = ...
   render: int = ...
 
 class BroadphaseType(enum.IntEnum):
@@ -127,6 +145,7 @@ class ProjectionType(enum.IntEnum):
 
   PERSPECTIVE = 0
   ORTHOGRAPHIC = 1
+  FISHEYE = 2
 
 class Stage(enum.IntEnum):
   """Computation stage."""
@@ -178,6 +197,9 @@ class EnableBit(enum.IntFlag):
   ENERGY = 2
   INVDISCRETE = 8
   SLEEP = 16
+  SPECULATIVE = 128
+  IPC = 64
+  PRIMALNOSLIP = 256
 
 class SleepPolicy(enum.IntEnum):
   """Per-tree sleep policy."""
@@ -334,6 +356,7 @@ class ConstraintType(enum.IntEnum):
   CONTACT_FRICTIONLESS = 5
   CONTACT_PYRAMIDAL = 6
   CONTACT_ELLIPTIC = 7
+  FRICTION_CAPSTAN = 8
 
 class SensorType(enum.IntEnum):
   """Type of sensor."""
@@ -421,7 +444,10 @@ class ObjType(enum.IntEnum):
   FLEX = 9
   SITE = 6
   CAMERA = 7
+  LIGHT = 8
+  MESH = 10
   TENDON = 18
+  ACTUATOR = 19
 
 class EqType(enum.IntEnum):
   """Type of equality constraint."""
@@ -438,6 +464,13 @@ class TendonType(enum.IntEnum):
 
   FIXED = 0
   SPATIAL = 1
+
+class TendonRef(enum.IntEnum):
+  """Tension reference rule for frictional tendons."""
+
+  MEAN = 0
+  FIRST = 1
+  LAST = 2
 
 class WrapType(enum.IntEnum):
   """Type of tendon wrapping object."""
@@ -520,6 +553,7 @@ class vec6f(_Vec[float]): ...
 class vec6i(_Vec[int]): ...
 class vec8f(_Vec[float]): ...
 class vec8i(_Vec[int]): ...
+class vec9f(_Vec[float]): ...
 class vec16f(_Vec[float]): ...
 class vec16i(_Vec[int]): ...
 class vec10f(_Vec[float]): ...
@@ -538,6 +572,7 @@ class mat113f(_Mat[float]): ...
 vec5 = vec5f
 vec6 = vec6f
 vec8 = vec8f
+vec9 = vec9f
 vec10 = vec10f
 vec11 = vec11f
 vec12 = vec12f
@@ -578,6 +613,7 @@ class Option:
   ccd_iterations: int
   disableflags: int
   enableflags: int
+  disableactuator: int
   sdf_initpoints: int
   sdf_iterations: int
   fricmix: int
@@ -600,6 +636,16 @@ class Option:
   def ls_parallel_min_step(self) -> float: ...
   @ls_parallel_min_step.setter
   def ls_parallel_min_step(self, value: float) -> None: ...
+
+@dataclasses.dataclass
+class LaneSet:
+  """Lanes of one kinematics launch."""
+
+  lane: wp.array[wp.vec4i]
+  ancestorid: wp.array2d[int]
+  group: int
+  def __eq__(self, other: object) -> bool: ...
+  def __hash__(self) -> int: ...
 
 @dataclasses.dataclass
 class TileSet:
@@ -654,17 +700,18 @@ class Model:
   nflexelemdata: int
   nflexstiffness: int
   nflexbending: int
-  nefm0dof: int
-  nefm0L: int
   nflexelemedge: int
   nflexshelldata: int
   nflexcell: int
+  nflexcagevert: int
   nJfe: int
   nmesh: int
   nmeshvert: int
   nmeshnormal: int
   nmeshface: int
   nmeshgraph: int
+  nmeshhullvert: int
+  nmeshhullblk: int
   nmeshpoly: int
   nmeshpolyvert: int
   nmeshpolymap: int
@@ -677,6 +724,8 @@ class Model:
   ntendon: int
   nJten: int
   nwrap: int
+  ncap: int
+  nJtenslip: int
   nsensor: int
   nkey: int
   nmocap: int
@@ -716,6 +765,7 @@ class Model:
   body_conaffinity: wp.array[int]
   bvh_child: wp.array[wp.vec2i]
   bvh_nodeid: wp.array[int]
+  bvh_aabb: wp.array[wp.vec3]
   oct_child: wp.array[vec8i]
   oct_aabb: wp.array[wp.vec3]
   oct_coeff: wp.array[vec8]
@@ -764,7 +814,6 @@ class Model:
   geom_matid: wp.array[int]
   geom_group: wp.array[int]
   geom_priority: wp.array[int]
-  geom_solmix: wp.array[float]
   geom_solref: wp.array[wp.vec2]
   geom_solimp: wp.array[vec5]
   geom_size: wp.array[wp.vec3]
@@ -797,6 +846,7 @@ class Model:
   cam_resolution: wp.array[wp.vec2i]
   cam_sensorsize: wp.array[wp.vec2]
   cam_intrinsic: wp.array[wp.vec4]
+  cam_distortion: wp.array[vec8]
   light_mode: wp.array[int]
   light_bodyid: wp.array[int]
   light_targetbodyid: wp.array[int]
@@ -818,7 +868,6 @@ class Model:
   flex_conaffinity: wp.array[int]
   flex_condim: wp.array[int]
   flex_priority: wp.array[int]
-  flex_solmix: wp.array[float]
   flex_solref: wp.array[wp.vec2]
   flex_solimp: wp.array[vec5]
   flex_friction: wp.array[wp.vec3]
@@ -826,11 +875,11 @@ class Model:
   flex_gap: wp.array[float]
   flex_selfcollide: wp.array[int]
   flex_activelayers: wp.array[int]
-  flex_passive: wp.array[int]
   flex_dim: wp.array[int]
   flex_interp: wp.array[int]
   flex_cellnum: wp.array[wp.vec3i]
   flex_celladr: wp.array[int]
+  flex_cagevertadr: wp.array[int]
   flex_nodeadr: wp.array[int]
   flex_nodenum: wp.array[int]
   flex_vertadr: wp.array[int]
@@ -851,6 +900,9 @@ class Model:
   flex_vertbodyid: wp.array[int]
   flex_vertcell: wp.array[int]
   flex_cellempty: wp.array[bool]
+  flex_cagediag: wp.array[bool]
+  flex_vertnode: wp.array[wp.vec4i]
+  flex_vertweight: wp.array[wp.vec4]
   flex_edge: wp.array[wp.vec2i]
   flex_edgeflap: wp.array[wp.vec2i]
   flex_elem: wp.array[int]
@@ -863,15 +915,12 @@ class Model:
   flex_node0: wp.array[wp.vec3]
   flexedge_length0: wp.array[float]
   flexedge_invweight0: wp.array[float]
+  flexvert_weight0: wp.array[float]
+  flexelem_weight0: wp.array[float]
   flex_radius: wp.array[float]
   flex_size: wp.array[wp.vec3]
   flex_stiffness: wp.array[float]
   flex_bending: wp.array[float]
-  efm0_dofid: wp.array[int]
-  efm0_L_rownnz: wp.array[int]
-  efm0_L_rowadr: wp.array[int]
-  efm0_L_colind: wp.array[int]
-  efm0_L: wp.array[float]
   flex_damping: wp.array[float]
   flex_yield: wp.array[wp.vec2]
   flex_edgestiffness: wp.array[float]
@@ -888,14 +937,20 @@ class Model:
   mesh_vertadr: wp.array[int]
   mesh_vertnum: wp.array[int]
   mesh_faceadr: wp.array[int]
+  mesh_bvhadr: wp.array[int]
   mesh_octadr: wp.array[int]
   mesh_normaladr: wp.array[int]
   mesh_normalnum: wp.array[int]
   mesh_graphadr: wp.array[int]
+  mesh_hullvertadr: wp.array[int]
+  mesh_extrema: wp.array[int]
   mesh_vert: wp.array[wp.vec3]
   mesh_normal: wp.array[wp.vec3]
   mesh_face: wp.array[wp.vec3i]
   mesh_graph: wp.array[int]
+  mesh_hullblk: wp.array[wp.vec2i]
+  mesh_hulledge_vert: wp.array[vec12]
+  mesh_hulledge_id: wp.array[wp.vec4i]
   mesh_pos: wp.array[wp.vec3]
   mesh_quat: wp.array[wp.quat]
   mesh_polynum: wp.array[int]
@@ -939,10 +994,16 @@ class Model:
   eq_solimp: wp.array[vec5]
   eq_data: wp.array[vec12]
   tendon_type: wp.array[int]
+  tendon_tensionref: wp.array[int]
   tendon_adr: wp.array[int]
   tendon_num: wp.array[int]
+  tendon_capadr: wp.array[int]
+  tendon_capnum: wp.array[int]
+  tendon_slipadr: wp.array[int]
   tendon_actuatorid: wp.array[int]
   tendon_plasticadr: wp.array[int]
+  tendon_treenum: wp.array[int]
+  tendon_treeid: wp.array[wp.vec2i]
   ten_J_rownnz: wp.array[int]
   ten_J_rowadr: wp.array[int]
   ten_J_colind: wp.array[int]
@@ -968,6 +1029,8 @@ class Model:
   wrap_type: wp.array[int]
   wrap_objid: wp.array[int]
   wrap_prm: wp.array[float]
+  wrap_capstan: wp.array[float]
+  cap_tendonid: wp.array[int]
   actuator_trntype: wp.array[int]
   actuator_dyntype: wp.array[int]
   actuator_gaintype: wp.array[int]
@@ -991,6 +1054,7 @@ class Model:
   actuator_damping: wp.array[float]
   actuator_dampingpoly: wp.array[wp.vec2]
   actuator_armature: wp.array[float]
+  actuator_group: wp.array[int]
   actuator_forcelimited: wp.array[bool]
   actuator_forcerange: wp.array[wp.vec2]
   actuator_ctrllimited: wp.array[bool]
@@ -1036,6 +1100,9 @@ class Model:
   nefmdof: int
   nefmL: int
   nefmBT: int
+  nefm_tree_blk: int
+  nefm_tree_val: int
+  efm_tree_row_off: int
   efm_K_rownnz: wp.array[int]
   efm_K_rowadr: wp.array[int]
   efm_K_colind: wp.array[int]
@@ -1049,9 +1116,14 @@ class Model:
   efm_BT_off: wp.array[int]
   efm_L_M_src: wp.array[int]
   efm_L_K_src: wp.array[int]
+  efm_L_comp_adr: wp.array[int]
+  efm_tree_id: wp.array[int]
+  efm_tree_off: wp.array[int]
+  efm_dof2blk: wp.array[int]
   callback: Callback
   nbranch: int
   nv_pad: int
+  island_tree_nv: int
   nacttrnbody: int
   nsensorcollision: int
   nsensortaxel: int
@@ -1060,6 +1132,7 @@ class Model:
   nmaxcondim: int
   nmaxpyramid: int
   nflexintcell: int
+  max_flex_interp_npc: int
   is_sparse: bool
   qLD_block_total: int
   qLD_block_adr: wp.array[int]
@@ -1067,21 +1140,27 @@ class Model:
   Minv_block_adr: wp.array[int]
   Minv_block_dofmax: int
   flg_adhesion: bool
+  flg_gravcomp: wp.array[int]
   has_fluid: bool
   flg_surfacevel: bool
   has_sdf_geom: bool
   has_flex_selfcollide: bool
-  has_flex_passive: bool
+  has_flex_flex_collide: bool
+  has_flex_geom_contact: bool
+  has_flex_elem_geom_contact: bool
+  has_flex_flex_contact: bool
+  has_flex_rod_box: bool
   has_flex_snh: bool
   has_non_simple_flex: bool
   has_flex_edge_stiff_damp: bool
+  has_flex_elasticity: bool
+  has_flex_2d_bending: bool
   has_flex_stiff: bool
   has_tendon_stiffness: bool
   has_tendon_damping: bool
   has_efm_actuator: bool
   has_actuator_wrap: bool
   has_actuator_dcmotor: bool
-  efm0_active: bool
   efm_chol_active: bool
   efm_all_covered_or_twist: bool
   efm_prec_exact: bool
@@ -1089,18 +1168,28 @@ class Model:
   efm_max_chain: int
   flex_interp_assemblable: bool
   has_unsupported_flex_interp: bool
+  ipc_flex_error: int
+  ipc_max_pin_dofs: int
+  ipc_max_ngv: int
+  ipc_max_nge: int
   has_ellipsoid_geom: bool
   has_cylinder_geom: bool
   has_plane_geom: bool
   has_1d_flex: bool
   has_2d_flex: bool
   has_3d_flex: bool
+  has_reducible_flex: bool
+  has_reducible_flex_pair: bool
   max_flex_dim: int
+  mesh_hullvert_p75: int
+  mesh_hullvert_max: int
   block_dim: BlockDim
   body_tree: tuple[wp.array[int], ...]
   body_subtreenum: wp.array[int]
+  body_subtree_treeid: wp.array[int]
   body_branches: wp.array[int]
   body_branch_start: wp.array[int]
+  kinematics_lanes: tuple[LaneSet, ...]
   mocap_bodyid: wp.array[int]
   body_fluid_ellipsoid: wp.array[bool]
   body_is_free: wp.array[bool]
@@ -1110,14 +1199,16 @@ class Model:
   jnt_limited_slide_hinge_adr: wp.array[int]
   jnt_limited_ball_adr: wp.array[int]
   body_isdofancestor: wp.array[int]
-  dof_tri_row: wp.array[int]
-  dof_tri_col: wp.array[int]
   nxn_geom_pair: wp.array[wp.vec2i]
   nxn_geom_pair_filtered: wp.array[wp.vec2i]
   nxn_pairid: wp.array[wp.vec2i]
   nxn_pairid_filtered: wp.array[wp.vec2i]
+  nxn_geom_pair_body: wp.array[wp.vec2i]
+  nxn_treepair_body: wp.array[wp.vec2i]
+  nxn_treepair_adr: wp.array[int]
   geom_pair_type_count: tuple[int, ...]
   geom_plugin_index: wp.array[int]
+  mesh_graphvert: wp.array[wp.vec3]
   eq_connect_adr: wp.array[int]
   eq_wld_adr: wp.array[int]
   eq_jnt_adr: wp.array[int]
@@ -1131,8 +1222,6 @@ class Model:
   max_ten_J_rownnz: int
   max_efc_J_rownnz: int
   tendon_geom_wrapadr: wp.array[int]
-  ten_wrapadr_site: wp.array[int]
-  ten_wrapnum_site: wp.array[int]
   wrap_jnt_adr: wp.array[int]
   wrap_site_adr: wp.array[int]
   wrap_site_pair_adr: wp.array[int]
@@ -1141,7 +1230,7 @@ class Model:
   wrap_geom_lca: wp.array[wp.vec3i]
   wrap_chain_adr: wp.array[int]
   max_wrap_chain: int
-  wrap_pulley_scale: wp.array[float]
+  wrap_pulley_adr: wp.array[int]
   actuator_trntype_body_adr: wp.array[int]
   sensor_pos_adr: wp.array[int]
   sensor_limitpos_adr: wp.array[int]
@@ -1164,7 +1253,20 @@ class Model:
   sensor_contact_pos_adr: wp.array[int]
   sensor_contact_vel_adr: wp.array[int]
   sensor_contact_acc_adr: wp.array[int]
+  nsensor_contact_sort_pos: int
+  nsensor_contact_sort_vel: int
+  nsensor_contact_sort_acc: int
   sensor_rne_postconstraint: bool
+  has_sensor_history: bool
+  has_sensor_delay: bool
+  has_sensor_collision_interval: bool
+  sensor_user_stages: int
+  sensor_history_stages: int
+  sensor_plain_stages: int
+  sensor_delayed_stages: int
+  sensor_plain_types: int
+  sensor_maybe_plain_types: int
+  sensor_delayed_types: int
   sensor_rangefinder_bodyid: wp.array[int]
   weld_tactile_id: wp.array[int]
   taxel_vertadr: wp.array[int]
@@ -1177,27 +1279,30 @@ class Model:
   qLD_updates: tuple[wp.array[wp.vec3i], ...]
   qLD_all_updates: wp.array[wp.vec3i]
   qLD_level_offsets: wp.array[int]
-  M_fullm_i: wp.array[int]
-  M_fullm_j: wp.array[int]
   M_elemid: wp.array[int]
   M_hinit_i: wp.array[int]
   M_tile_colmask: wp.array2d[wp.uint64]
   M_tile_offdiag: wp.array[int]
+  M_tile_size: int
+  M_tile_has_efmK: bool
   M_tile_full: bool
+  h_perm: wp.array[int]
+  h_invperm: wp.array[int]
+  has_h_perm: bool
   qD_fullm_i: wp.array[int]
   qD_fullm_j: wp.array[int]
   M_mulm_rowadr: wp.array[int]
   M_mulm_entry: wp.array[wp.uint64]
-  M_mulm_col: wp.array[int]
-  M_mulm_madr: wp.array[int]
   flex_elemflexid: wp.array[int]
   flex_bvhflexid: wp.array[int]
+  flex_bvh_leaf: wp.array[int]
   flex_bvh_tree: tuple[wp.array[int], ...]
   flex_edgeflexid: wp.array[int]
   flex_shellflexid: wp.array[int]
   flex_vertflexid: wp.array[int]
+  flex_plane_id: wp.array[int]
+  flex_geom_id: wp.array[int]
   flex_shelladr: wp.array[int]
-  flex_faceadr: wp.array[int]
   flex_simple: wp.array[bool]
   flex_stiff_possible: wp.array[bool]
   flex_efcnum: wp.array[int]
@@ -1210,16 +1315,22 @@ class Model:
   flexstrain_J_colind: wp.array[int]
   neq_flexstrain: int
   nJfs: int
-  nflexbend_interp: int
-  flex_bend_interp_map: wp.array[wp.vec2i]
-  nflexface: int
-  flex_face_map: wp.array[wp.vec2i]
-  flex_face: wp.array[int]
+  nflexcageelem: int
+  nflexcageedge: int
+  flex_cageelemadr: wp.array[int]
+  flex_cageelemnum: wp.array[int]
+  flex_cageedgeadr: wp.array[int]
+  flex_cageedgenum: wp.array[int]
+  flex_cageelem: wp.array[wp.vec3i]
+  flex_cageelemedge: wp.array[wp.vec3i]
+  flex_cageedge: wp.array[wp.vec2i]
+  flex_cageedgeflap: wp.array[wp.vec2i]
+  flex_cageedgelen0: wp.array[float]
+  flex_cageelemflexid: wp.array[int]
+  flex_cageedgeflexid: wp.array[int]
   nflexrodhinge: int
   flex_rodhinge_map: wp.array[wp.vec2i]
   nflexrodedge: int
-  efm_con_max_dof: int
-  efm_con_stride: int
   flex_rod_is_chain: wp.array[bool]
   flex_rod_has_twist: wp.array[bool]
   flex_rod_is_box: wp.array[bool]
@@ -1234,13 +1345,15 @@ class Model:
   flex_rodedge_jnt: wp.array[int]
   flex_elem_rodedge: wp.array[wp.vec2i]
   flex_vert_rodelem: wp.array[int]
+  ncapblock: int
+  capblock_tendonid: wp.array[int]
 
 class ContactType(enum.IntFlag):
   """Type of contact."""
 
   CONSTRAINT = 1
   SENSOR = 2
-  PASSIVE = 4
+  SPECULATIVE = 4
 
 @dataclasses.dataclass
 class Contact:
@@ -1292,6 +1405,78 @@ class Constraint:
   Jqvel: wp.array[float]
 
 @dataclasses.dataclass
+class IslandGroups:
+  """Island groups and their dense rows."""
+
+  nworld: int
+  ntree: int
+  nv: int
+  njmax: int
+  width: int
+  ngroup: wp.array[int]
+  island_group: wp.array[int]
+  group_idofadr: wp.array[int]
+  group_nv: wp.array[int]
+  group_nefc: wp.array[int]
+  group_iefcadr: wp.array[int]
+  group_island0: wp.array[int]
+  group_nisland: wp.array[int]
+  group_dense: wp.array[wp.vec4i]
+  group_asleep: wp.array[bool]
+  dof_group: wp.array[int]
+  dof_densecol: wp.array[int]
+  efc_group: wp.array[int]
+  tree_iofs: wp.array[int]
+  island_parent: wp.array[int]
+  tree_nrow: wp.array[int]
+  island_rowadr: wp.array[int]
+  island_count: wp.array[int]
+  island_cursor: wp.array[int]
+  tree_group: wp.array[int]
+  island_acc: wp.array[int]
+
+@dataclasses.dataclass
+class IslandContext:
+  """Island-ordered solver state of a solve."""
+
+  tilebase: wp.array[int]
+  ntile: wp.array[int]
+  vbase: wp.array[int]
+  row2dof: wp.array[int]
+  dof2row: wp.array[int]
+  dof_poolrow: wp.array[int]
+  dof_local: wp.array[int]
+  qacc: wp.array[float]
+  Ma: wp.array[float]
+  qfrc_smooth: wp.array[float]
+  frc: wp.array[float]
+  grad: wp.array[float]
+  search: wp.array[float]
+  mv: wp.array[float]
+  row_jaref: wp.array[float]
+  row_jv: wp.array[float]
+  row_quad: wp.array[bool]
+  row_w: wp.array[float]
+  row_cone: wp.array[wp.vec3]
+  cone_rows: wp.array[int]
+  H: wp.array[float]
+  U: wp.array[float]
+  scale: wp.array[float]
+  done: wp.array[bool]
+  niter: wp.array[int]
+  alpha: wp.array[float]
+  improvement: wp.array[float]
+  search_dot: wp.array[float]
+  newton_decrement: wp.array[float]
+  changed: wp.array[bool]
+  state_changed: wp.array[bool]
+  search_unchanged: wp.array[bool]
+  grad_scale: wp.array[float]
+  group_count: wp.array[int]
+  group_list: wp.array[int]
+  world_done: wp.array[bool]
+
+@dataclasses.dataclass
 class Data:
   """Dynamic state that updates each step."""
 
@@ -1326,18 +1511,14 @@ class Data:
   tree_asleep: wp.array[int]
   xpos: wp.array[wp.vec3]
   xquat: wp.array[wp.quat]
-  xmat: wp.array[wp.mat33]
   xipos: wp.array[wp.vec3]
   xiquat: wp.array[wp.quat]
-  ximat: wp.array[wp.mat33]
   xanchor: wp.array[wp.vec3]
   xaxis: wp.array[wp.vec3]
   geom_xpos: wp.array[wp.vec3]
   geom_xquat: wp.array[wp.quat]
-  geom_xmat: wp.array[wp.mat33]
   site_xpos: wp.array[wp.vec3]
   site_xquat: wp.array[wp.quat]
-  site_xmat: wp.array[wp.mat33]
   cam_xpos: wp.array[wp.vec3]
   cam_xmat: wp.array[wp.mat33]
   light_xpos: wp.array[wp.vec3]
@@ -1351,12 +1532,17 @@ class Data:
   flexedge_hessian: wp.array[wp.mat33]
   flexedge_J: wp.array[float]
   flexedge_length: wp.array[float]
+  flexvert_lambda: wp.array[float]
+  flexvert_conage: wp.array[int]
   ten_wrapadr: wp.array[int]
   ten_wrapnum: wp.array[int]
   ten_J: wp.array[float]
+  ten_Jslip: wp.array[float]
   ten_length: wp.array[float]
   wrap_obj: wp.array[wp.vec2i]
   wrap_xpos: wp.array[wp.spatial_vectorf]
+  cap_beta: wp.array[float]
+  cap_weight: wp.array[float]
   actuator_length: wp.array[float]
   moment_rownnz: wp.array[int]
   moment_rowadr: wp.array[int]
@@ -1391,6 +1577,7 @@ class Data:
   qfrc_actuator: wp.array[float]
   qfrc_smooth: wp.array[float]
   qacc_smooth: wp.array[float]
+  ten_tref: wp.array[float]
   qfrc_constraint: wp.array[float]
   qfrc_inverse: wp.array[float]
   cacc: wp.array[wp.spatial_vectorf]
@@ -1423,28 +1610,15 @@ class Data:
   map_iefc2efc: wp.array[int]
   dof_islandid: wp.array[int]
   efc_islandid: wp.array[int]
-  ncdof: wp.array[int]
-  dof_cdof: wp.array[int]
-  cdof_dof: wp.array[int]
-  cdof_tri_row: wp.array[int]
-  cdof_tri_col: wp.array[int]
-  cM: wp.array[float]
-  cqLD: wp.array[float]
-  crhs: wp.array[float]
-  cx: wp.array[float]
-  cJ: wp.array[float]
-  cMa: wp.array[float]
-  cqfrc_smooth: wp.array[float]
-  cqacc_smooth: wp.array[float]
-  cqacc_warmstart: wp.array[float]
-  cqacc: wp.array[float]
-  cqfrc_constraint: wp.array[float]
+  nxn_awake_tp_count: wp.array[int]
+  nxn_awake_tp_id: wp.array[int]
+  nxn_awake_tp_prefix: wp.array[int]
+  island_order: bool
+  island_groups: IslandGroups
   nworld: int
   naconmax: int
   naccdmax: int
   njmax: int
-  nvmax: int
-  nvmax_pad: int
   njmax_pad: int
   njmax_nnz: int
   nacon: wp.array[int]
@@ -1453,8 +1627,6 @@ class Data:
   flex_aabb_max: wp.array[wp.vec3]
   flexnode_xpos: wp.array[wp.vec3]
   overflow: wp.array[int]
-  face_xpos: wp.array[wp.vec3]
-  face_quat: wp.array[wp.quat]
   flex_rod_chain_ok: wp.array[bool]
   flex_rodhinge_g: wp.array[wp.vec3]
   flex_rodhinge_Wk: wp.array[wp.mat33]
@@ -1470,6 +1642,10 @@ class Data:
   flex_rod_frame0_ref: wp.array[wp.vec3]
   flex_rod_tail_loc: wp.array[wp.vec3]
   flex_rodhinge_om0: wp.array[wp.vec2]
+  capblock_efcadr: wp.array[int]
+  capblock_num: wp.array[int]
+  capblock_beta: wp.array[vec8]
+  capblock_weight: wp.array[vec9]
 
 @dataclasses.dataclass
 class InverseContext:
@@ -1520,14 +1696,11 @@ class SolverContext:
   search_unchanged: wp.array[bool]
   prev_grad: wp.array[float]
   prev_Mgrad: wp.array[float]
-  beta: wp.array[float]
   h: wp.array[float]
   hfactor: wp.array[float]
   quad_changed_ids: wp.array[int]
   quad_changed_count: wp.array[int]
   inertia_scale: wp.array[float]
-  compact_m_full: Model | None = ...
-  compact_d_full: Data | None = ...
   nsolving: wp.array[int] | None = ...
   qfrc_smooth_eff: wp.array[float] | None = ...
   efm_con: (
@@ -1543,14 +1716,37 @@ class SolverContext:
   flex_scratch: tuple[wp.array[wp.vec3], wp.array[wp.vec3]] | None = ...
   solve_ld_scratch: wp.array[float] | None = ...
   tw_diag: wp.array[float] | None = ...
+  tree_blk_val: wp.array | None = ...
+  tree_blk_active: wp.array | None = ...
   cone_coef: wp.array[float] | None = ...
   cone_weight: wp.array[float] | None = ...
   cone_base: wp.array[float] | None = ...
+  cone_ids: wp.array | None = ...
   h_tile_nz: wp.array[int] | None = ...
   h_row_mask: wp.array[wp.uint64] | None = ...
   h_col_mask: wp.array[wp.uint64] | None = ...
+  h_col_list: wp.array3d[int] | None = ...
+  h_col_cnt: wp.array2d[int] | None = ...
   h_tile_is_diag: wp.array[int] | None = ...
   h_rhs_work: wp.array[float] | None = ...
+  cap_H: wp.array4d[float] | None = ...
+  cap_sigma: wp.array2d[int] | None = ...
+  cap_tab_n: wp.array2d[int] | None = ...
+  cap_tab_a: wp.array3d[float] | None = ...
+  cap_tab_q: wp.array3d[wp.vec3] | None = ...
+  cap_tab_sig: wp.array3d[int] | None = ...
+  cap_ls_alpha: wp.array2d[float] | None = ...
+  cap_ls_pts: wp.array3d[wp.vec3] | None = ...
+  cap_ls_done: wp.array[bool] | None = ...
+  cap_ls_converged: wp.array[bool] | None = ...
+  cap_ls_nsolving: wp.array[int] | None = ...
+  cap_ls_iter: wp.array[int] | None = ...
+  cap_ls_quad_gauss: wp.array[wp.vec3] | None = ...
+  cap_ls_p0_delta: wp.array[wp.vec3] | None = ...
+  cap_ls_lo: wp.array[wp.vec3] | None = ...
+  cap_ls_hi: wp.array[wp.vec3] | None = ...
+  cap_ls_bracket_alpha: wp.array2d[float] | None = ...
+  cap_ls_gtol: wp.array[float] | None = ...
 
 @dataclasses.dataclass
 class OptixScene:
@@ -1602,12 +1798,12 @@ class RenderContext:
   mesh_facetexcoord: wp.array[wp.vec3i]
   mesh_facenormal: wp.array[wp.vec3i]
   samples_per_pixel: int
-  aa_accum: wp.array[wp.vec3]
   textures: wp.array[wp.Texture2D]
   textures_registry: list[wp.Texture2D]
   hfield_registry: dict[int, wp.Mesh]
   hfield_bvh_id: wp.array[wp.uint64]
   hfield_bounds_size: wp.array[wp.vec3]
+  hfield_bounds_zcenter: wp.array[float]
   flex_mesh_registry: dict[int, wp.Mesh]
   flex_rgba: wp.array[wp.vec4]
   flex_bvh_id: wp.array[wp.uint64]
@@ -1646,6 +1842,7 @@ class RenderContext:
   light_attenuation_is_default: bool
   has_spot_lights: bool
   has_orthographic_camera: bool
+  has_lens_distortion: bool
   splat_position: wp.array[wp.vec3]
   splat_rotation: wp.array[wp.quat]
   splat_scale: wp.array[wp.vec3]
@@ -1656,9 +1853,12 @@ class RenderContext:
   splat_bvh_id: wp.uint64
   splat_group_root: wp.array[int]
   splat_count: int
+  splat_min_transmittance: float
+  splat_depth_transmittance_threshold: float
   has_reframed_meshes: bool
-  any_rgb: bool
-  any_seg: bool
+  any_rgb: bool = ...
+  any_depth: bool = ...
+  any_seg: bool = ...
   geom_ray_types: tuple[int, ...] = ...
   backend: str = ...
   optix: OptixScene | None = ...

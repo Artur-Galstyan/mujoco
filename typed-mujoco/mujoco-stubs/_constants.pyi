@@ -19,6 +19,7 @@ __all__: list[str] = [
   'mjENABLESTRING',
   'mjFRAMESTRING',
   'mjLABELSTRING',
+  'mjMAXCAPBEND',
   'mjMAXCONPAIR',
   'mjMAXFLEXNODES',
   'mjMAXIMP',
@@ -78,6 +79,7 @@ mjFRAMESTRING: tuple = (
   'World',
 )
 mjLABELSTRING: tuple = ...
+mjMAXCAPBEND: int = 8
 mjMAXCONPAIR: int = 50
 mjMAXFLEXNODES: int = 27
 mjMAXIMP: float = 0.9999

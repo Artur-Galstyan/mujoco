@@ -24,6 +24,8 @@ class HeadlessUi:
     """Get the messages to send to the browser now."""
   def last_frame_index(self) -> int:
     """Get the index of the last frame that take_messages returned."""
+  def status_bar_window(self) -> tuple[float, float, float, float]:
+    """Get the browser's StatusBar window rect (x, y, width, height); zeros if none."""
   def get_context(self) -> int: ...
   def get_implot_context(self) -> int: ...
   def close(self) -> None:

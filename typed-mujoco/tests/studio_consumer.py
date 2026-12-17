@@ -72,7 +72,7 @@ def studio_native(model: mujoco.MjModel, data: mujoco.MjData) -> None:
   ux.reset_history(history, state, model, data)
   assert_type(ux.get_console_lines(), list[str])
   assert_type(ux.get_console_counts().errors, int)
-  assert_type(ux.status_bar_gui('status', False), bool)
+  assert_type(ux.console_status_gui(False), bool)
   assert_type(ux.add_console_message(1, 'message'), None)
   ux.simulation_gui(
     model,
@@ -92,7 +92,7 @@ def studio_native(model: mujoco.MjModel, data: mujoco.MjData) -> None:
   ctx = mjrf.Context(mjrf.ContextConfig())
   render = renderer.Renderer(ctx)
   scene = render.scene('scn')
-  native_scene = native_viewer_cc.ModelScene(ctx, scene, model)
+  native_scene = native_viewer_cc.BatchedModelScene(ctx, scene, model)
   assert_type(
     native_scene.sync(
       320, 240, model, data, perturb, camera, vis_options, [geom]
@@ -188,8 +188,8 @@ def studio_ui() -> None:
   assert_type(imgui.Key.F6.value, int)
   assert_type(imgui.Key(imgui.Key.F6.value).name, str)
   assert_type(imgui.WindowFlags.__members__['None'], imgui.WindowFlags)
-  assert_type(imgui.MenuItem('File'), bool | tuple[bool, bool])
-  assert_type(imgui.MenuItem('File', 'Ctrl+F', True), bool | tuple[bool, bool])
+  assert_type(imgui.MenuItem('File'), bool)
+  assert_type(imgui.MenuItem2('File', 'Ctrl+F', True), tuple[bool, bool])
   assert_type(imgui.BeginTooltip(), bool)
   assert_type(imgui.BeginItemTooltip(), bool)
   assert_type(imgui.TextLinkOpenURL('Docs'), bool)

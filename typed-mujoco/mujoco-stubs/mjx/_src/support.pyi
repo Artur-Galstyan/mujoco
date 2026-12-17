@@ -94,6 +94,7 @@ def wrap_inside(
 def wrap_spool_circle(
   d: jax.Array, wind: jax.Array, rad: jax.Array
 ) -> tuple[jax.Array, jax.Array]: ...
+def axis_frame(z: jax.Array) -> jax.Array: ...
 def wrap_spool(
   x0: jax.Array,
   x1: jax.Array,
@@ -123,7 +124,8 @@ def wrap(
   wrap_inside_maxiter: int,
   wrap_inside_tolerance: float,
   wrap_inside_z_init: float,
-) -> tuple[jax.Array, jax.Array, jax.Array]: ...
+  return_theta: bool = False,
+) -> tuple[jax.Array, ...]: ...
 def muscle_gain_length(
   length: jax.Array, lmin: jax.Array, lmax: jax.Array
 ) -> jax.Array: ...

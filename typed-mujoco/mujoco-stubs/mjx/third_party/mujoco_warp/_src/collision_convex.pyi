@@ -58,16 +58,22 @@ def ccd_hfield_kernel_builder(
   geomgeomid: int,
   warn_overflow: int,
 ) -> wp.Kernel: ...
+def should_use_mesh_extrema(
+  hullvert_p75: int, hullvert_max: int, is_cuda: bool, arch: int
+) -> bool: ...
 def ccd_kernel_builder(
-  geomtype1: int,
-  geomtype2: int,
   gjk_iterations: int,
   epa_iterations: int,
   use_multiccd: bool,
-  geomgeomid: int,
   block_dim: int,
   warn_overflow: int,
+  pair_types: tuple[tuple[int, int, int], ...],
+  packed: bool,
+  enable_extrema: bool = True,
 ) -> wp.Kernel: ...
+def ccd_grid_size(
+  kernel: wp.Kernel, naconmax: int, device: wp.Device
+) -> int: ...
 def convex_narrowphase(
   m: Model,
   d: Data,

@@ -13,6 +13,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import (
   Any,
+  ClassVar,
   Protocol,
   TypeAlias,
   TypeVar,
@@ -29,6 +30,7 @@ from mujoco.studio import sim
 _F = TypeVar('_F', bound=Callable[..., Any])
 
 KEYFRAME_STATE_SIG: int
+BATCH_STATE_SIG: int
 
 class Message:
   """Base class for data sent between the sim and the viewer."""
@@ -76,11 +78,25 @@ def send_if_changes(
   """Send the messages that change during the ``with`` block."""
 
 @dataclass(frozen=True, eq=False)
+class BatchStates:
+  """The poses of the selected simulations of a batch, in StateSnapshot."""
+
+  ids: npt.NDArray[np.int64]
+  states: npt.NDArray[np.float64]
+  state_sig: int
+  active_sim: int | None = 0
+  nsim: int = 0
+  seq: int = 0
+  status: npt.NDArray[np.int32] | None = None
+  def __eq__(self, other: object) -> bool: ...
+
+@dataclass(frozen=True, eq=False)
 class StateSnapshot(Snapshot):
   """A snapshot message that transports a MuJoCo state."""
 
   state: npt.NDArray[np.float64]
   state_sig: int
+  batch: BatchStates | None = None
   def __eq__(self, other: object) -> bool: ...
 
 @dataclass(frozen=True, eq=False)
@@ -164,6 +180,23 @@ class ThreadPoolEvent(Event):
 
   nthread: int
 
+@dataclass(frozen=True, eq=False)
+class BatchModelFieldsSnapshot(Snapshot):
+  """Per-simulation mjModel fields of a batched simulation, sim to viewer."""
+
+  fields: dict[str, npt.NDArray[Any]]
+  ids: npt.NDArray[np.int64]
+  def __eq__(self, other: object) -> bool: ...
+
+@dataclass(frozen=True, eq=False)
+class BatchSelectSnapshot(Snapshot):
+  """Ask a batched simulation which simulations to stream, viewer to sim."""
+
+  active_sim: int | None
+  ids: npt.NDArray[np.int64]
+  seq: int = 0
+  def __eq__(self, other: object) -> bool: ...
+
 @dataclass(frozen=True)
 class PreStepEvent(Event):
   """Lifecycle event dispatched by ViewerHandle.sync before StepEvent."""
@@ -192,6 +225,47 @@ class UpdateEvent(Event):
 @dataclass(frozen=True)
 class BuildGuiEvent(Event):
   """Lifecycle event dispatched on every viewer frame to build ImGui."""
+
+BuildGuiFn: TypeAlias = Callable[[], None]
+
+class GuiShapeHint(enum.Enum):
+  """Advisory shape hint for an app-hosted GUI panel."""
+
+  TALL = 'tall'
+  WIDE = 'wide'
+  SQUARE = 'square'
+
+@dataclass
+class HostedGui:
+  """State of an app-hosted Dear ImGui GUI."""
+
+  name: str
+  open: bool = True
+  description: str = ''
+  shape_hint: GuiShapeHint | None = None
+  @property
+  def id(self) -> str:
+    """Stable Dear ImGui ID (the part after `###`, or `name` itself)."""
+  @property
+  def label(self) -> str:
+    """Visible Dear ImGui label (the part before `##`, or `name` itself)."""
+
+@dataclass(frozen=True)
+class HostGuiEvent(Event):
+  """Lifecycle event dispatched after BuildGuiEvent to host plugin GUIs."""
+
+  guis: tuple[HostedGui, ...] = ()
+  def is_claimed(self, gui: HostedGui) -> bool:
+    """Return whether ``gui`` has already been claimed."""
+  @property
+  def unclaimed(self) -> tuple[HostedGui, ...]:
+    """Unclaimed ``guis`` in submission order without claiming them."""
+  def claim(self, gui: HostedGui) -> bool:
+    """Mark ``gui`` as claimed; return False if already claimed."""
+  def claim_all(self) -> tuple[HostedGui, ...]:
+    """Claim and return all unclaimed ``guis`` in submission order."""
+  def build(self, gui: HostedGui) -> None:
+    """Claim ``gui`` (if unclaimed) and run its builder callback."""
 
 @dataclass(frozen=True)
 class MjOptionSnapshot(Snapshot):
@@ -229,9 +303,26 @@ class HotReloadEvent(Event):
 
   plugins: tuple[Any, ...]
 
+class ReloadStatus(enum.Enum):
+  """How loading or reloading a plugin module or the model went."""
+
+  OK = 'ok'
+  FAILED = 'failed'
+  RESTART_REQUIRED = 'restart_required'
+
+@dataclass(frozen=True)
+class ReloadStatusEvent(Event):
+  """Report how loading or reloading a plugin module or the model file went."""
+
+  MODEL: ClassVar[str]
+  name: str
+  status: ReloadStatus
+  details: str = ''
+
 class Priority(enum.IntEnum):
   """Execution priority levels for message handlers."""
 
+  LOWEST = 0
   INTERNAL = 1
   LIBRARY = 10
   USER = 100

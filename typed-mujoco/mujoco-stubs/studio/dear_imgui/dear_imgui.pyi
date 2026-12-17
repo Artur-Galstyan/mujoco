@@ -37,10 +37,59 @@ class Style:
   FramePadding: Vec2
   ItemSpacing: Vec2
   WindowPadding: Vec2
+  WindowMinSize: Vec2
+  WindowTitleAlign: Vec2
+  ItemInnerSpacing: Vec2
+  CellPadding: Vec2
+  ButtonTextAlign: Vec2
+  SelectableTextAlign: Vec2
+  SeparatorTextAlign: Vec2
+  SeparatorTextPadding: Vec2
+  FontSizeBase: float
+  FontScaleDpi: float
+  Alpha: float
+  DisabledAlpha: float
+  WindowRounding: float
+  WindowBorderSize: float
+  ChildRounding: float
+  ChildBorderSize: float
+  PopupRounding: float
+  PopupBorderSize: float
+  FrameRounding: float
+  FrameBorderSize: float
+  IndentSpacing: float
+  ColumnsMinSpacing: float
+  ScrollbarSize: float
+  ScrollbarRounding: float
+  ScrollbarPadding: float
+  GrabMinSize: float
+  GrabRounding: float
+  ImageRounding: float
+  ImageBorderSize: float
+  TabRounding: float
+  TabBorderSize: float
+  TabBarBorderSize: float
+  TabBarOverlineSize: float
+  SeparatorSize: float
+  SeparatorTextBorderSize: float
+  DockingSeparatorSize: float
+  @property
+  def Colors(self) -> StyleColors: ...
   @property
   def FontScaleMain(self) -> float: ...
   @FontScaleMain.setter
   def FontScaleMain(self, value: float) -> None: ...
+
+class StyleColors:
+  def __len__(self) -> int: ...
+  @overload
+  def __getitem__(self, idx: Col) -> Vec4: ...
+  @overload
+  def __getitem__(self, idx: int) -> Vec4: ...
+  @overload
+  def __setitem__(self, idx: Col, col: Vec4) -> None: ...
+  @overload
+  def __setitem__(self, idx: int, col: Vec4) -> None: ...
 
 class IO:
   ConfigFlags: int
@@ -92,6 +141,7 @@ class ListClipper:
 
 class DrawFlags:
   __members__: ClassVar[dict[str, DrawFlags]]
+  None_: ClassVar[DrawFlags]
   Closed: ClassVar[DrawFlags]
   RoundCornersTopLeft: ClassVar[DrawFlags]
   RoundCornersTopRight: ClassVar[DrawFlags]
@@ -207,6 +257,7 @@ def ComboStr(
 
 class WindowFlags:
   __members__: ClassVar[dict[str, WindowFlags]]
+  None_: ClassVar[WindowFlags]
   NoTitleBar: ClassVar[WindowFlags]
   NoResize: ClassVar[WindowFlags]
   NoMove: ClassVar[WindowFlags]
@@ -246,6 +297,7 @@ class WindowFlags:
 
 class ChildFlags:
   __members__: ClassVar[dict[str, ChildFlags]]
+  None_: ClassVar[ChildFlags]
   Borders: ClassVar[ChildFlags]
   AlwaysUseWindowPadding: ClassVar[ChildFlags]
   ResizeX: ClassVar[ChildFlags]
@@ -265,6 +317,7 @@ class ChildFlags:
 
 class InputTextFlags:
   __members__: ClassVar[dict[str, InputTextFlags]]
+  None_: ClassVar[InputTextFlags]
   CharsDecimal: ClassVar[InputTextFlags]
   CharsHexadecimal: ClassVar[InputTextFlags]
   CharsScientific: ClassVar[InputTextFlags]
@@ -299,6 +352,7 @@ class InputTextFlags:
 
 class TreeNodeFlags:
   __members__: ClassVar[dict[str, TreeNodeFlags]]
+  None_: ClassVar[TreeNodeFlags]
   Selected: ClassVar[TreeNodeFlags]
   Framed: ClassVar[TreeNodeFlags]
   AllowOverlap: ClassVar[TreeNodeFlags]
@@ -326,6 +380,7 @@ class TreeNodeFlags:
 
 class PopupFlags:
   __members__: ClassVar[dict[str, PopupFlags]]
+  None_: ClassVar[PopupFlags]
   MouseButtonLeft: ClassVar[PopupFlags]
   MouseButtonRight: ClassVar[PopupFlags]
   MouseButtonMiddle: ClassVar[PopupFlags]
@@ -346,6 +401,7 @@ class PopupFlags:
 
 class SelectableFlags:
   __members__: ClassVar[dict[str, SelectableFlags]]
+  None_: ClassVar[SelectableFlags]
   DontClosePopups: ClassVar[SelectableFlags]
   SpanAllColumns: ClassVar[SelectableFlags]
   AllowDoubleClick: ClassVar[SelectableFlags]
@@ -361,6 +417,7 @@ class SelectableFlags:
 
 class ComboFlags:
   __members__: ClassVar[dict[str, ComboFlags]]
+  None_: ClassVar[ComboFlags]
   PopupAlignLeft: ClassVar[ComboFlags]
   HeightSmall: ClassVar[ComboFlags]
   HeightRegular: ClassVar[ComboFlags]
@@ -380,6 +437,7 @@ class ComboFlags:
 
 class TabBarFlags:
   __members__: ClassVar[dict[str, TabBarFlags]]
+  None_: ClassVar[TabBarFlags]
   Reorderable: ClassVar[TabBarFlags]
   AutoSelectNewTabs: ClassVar[TabBarFlags]
   TabListPopupButton: ClassVar[TabBarFlags]
@@ -401,6 +459,7 @@ class TabBarFlags:
 
 class TabItemFlags:
   __members__: ClassVar[dict[str, TabItemFlags]]
+  None_: ClassVar[TabItemFlags]
   UnsavedDocument: ClassVar[TabItemFlags]
   SetSelected: ClassVar[TabItemFlags]
   NoCloseWithMiddleMouseButton: ClassVar[TabItemFlags]
@@ -420,6 +479,7 @@ class TabItemFlags:
 
 class FocusedFlags:
   __members__: ClassVar[dict[str, FocusedFlags]]
+  None_: ClassVar[FocusedFlags]
   ChildWindows: ClassVar[FocusedFlags]
   RootWindow: ClassVar[FocusedFlags]
   AnyWindow: ClassVar[FocusedFlags]
@@ -436,6 +496,7 @@ class FocusedFlags:
 
 class HoveredFlags:
   __members__: ClassVar[dict[str, HoveredFlags]]
+  None_: ClassVar[HoveredFlags]
   ChildWindows: ClassVar[HoveredFlags]
   RootWindow: ClassVar[HoveredFlags]
   AnyWindow: ClassVar[HoveredFlags]
@@ -466,6 +527,7 @@ class HoveredFlags:
 
 class DockNodeFlags:
   __members__: ClassVar[dict[str, DockNodeFlags]]
+  None_: ClassVar[DockNodeFlags]
   KeepAliveOnly: ClassVar[DockNodeFlags]
   NoDockingOverCentralNode: ClassVar[DockNodeFlags]
   PassthruCentralNode: ClassVar[DockNodeFlags]
@@ -483,6 +545,7 @@ class DockNodeFlags:
 
 class DragDropFlags:
   __members__: ClassVar[dict[str, DragDropFlags]]
+  None_: ClassVar[DragDropFlags]
   SourceNoPreviewTooltip: ClassVar[DragDropFlags]
   SourceNoDisableHover: ClassVar[DragDropFlags]
   SourceNoHoldToOpenOthers: ClassVar[DragDropFlags]
@@ -525,6 +588,7 @@ class DataType:
 
 class Dir:
   __members__: ClassVar[dict[str, Dir]]
+  None_: ClassVar[Dir]
   Left: ClassVar[Dir]
   Right: ClassVar[Dir]
   Up: ClassVar[Dir]
@@ -539,6 +603,7 @@ class Dir:
 
 class SortDirection:
   __members__: ClassVar[dict[str, SortDirection]]
+  None_: ClassVar[SortDirection]
   Ascending: ClassVar[SortDirection]
   Descending: ClassVar[SortDirection]
   def __init__(self, value: int) -> None: ...
@@ -551,6 +616,7 @@ class SortDirection:
 
 class InputFlags:
   __members__: ClassVar[dict[str, InputFlags]]
+  None_: ClassVar[InputFlags]
   Repeat: ClassVar[InputFlags]
   RouteActive: ClassVar[InputFlags]
   RouteFocused: ClassVar[InputFlags]
@@ -571,6 +637,7 @@ class InputFlags:
 
 class ConfigFlags:
   __members__: ClassVar[dict[str, ConfigFlags]]
+  None_: ClassVar[ConfigFlags]
   NavEnableKeyboard: ClassVar[ConfigFlags]
   NavEnableGamepad: ClassVar[ConfigFlags]
   NavEnableSetMousePos: ClassVar[ConfigFlags]
@@ -594,6 +661,7 @@ class ConfigFlags:
 
 class BackendFlags:
   __members__: ClassVar[dict[str, BackendFlags]]
+  None_: ClassVar[BackendFlags]
   HasGamepad: ClassVar[BackendFlags]
   HasMouseCursors: ClassVar[BackendFlags]
   HasSetMousePos: ClassVar[BackendFlags]
@@ -723,6 +791,7 @@ class StyleVar:
 
 class ButtonFlags:
   __members__: ClassVar[dict[str, ButtonFlags]]
+  None_: ClassVar[ButtonFlags]
   MouseButtonLeft: ClassVar[ButtonFlags]
   MouseButtonRight: ClassVar[ButtonFlags]
   MouseButtonMiddle: ClassVar[ButtonFlags]
@@ -737,6 +806,7 @@ class ButtonFlags:
 
 class ColorEditFlags:
   __members__: ClassVar[dict[str, ColorEditFlags]]
+  None_: ClassVar[ColorEditFlags]
   NoAlpha: ClassVar[ColorEditFlags]
   NoPicker: ClassVar[ColorEditFlags]
   NoOptions: ClassVar[ColorEditFlags]
@@ -775,6 +845,7 @@ class ColorEditFlags:
 
 class SliderFlags:
   __members__: ClassVar[dict[str, SliderFlags]]
+  None_: ClassVar[SliderFlags]
   AlwaysClamp: ClassVar[SliderFlags]
   Logarithmic: ClassVar[SliderFlags]
   NoRoundToFormat: ClassVar[SliderFlags]
@@ -804,6 +875,7 @@ class MouseButton:
 
 class MouseCursor:
   __members__: ClassVar[dict[str, MouseCursor]]
+  None_: ClassVar[MouseCursor]
   Arrow: ClassVar[MouseCursor]
   TextInput: ClassVar[MouseCursor]
   ResizeAll: ClassVar[MouseCursor]
@@ -812,6 +884,8 @@ class MouseCursor:
   ResizeNESW: ClassVar[MouseCursor]
   ResizeNWSE: ClassVar[MouseCursor]
   Hand: ClassVar[MouseCursor]
+  Wait: ClassVar[MouseCursor]
+  Progress: ClassVar[MouseCursor]
   NotAllowed: ClassVar[MouseCursor]
   def __init__(self, value: int) -> None: ...
   def __int__(self) -> int: ...
@@ -836,6 +910,7 @@ class MouseSource:
 
 class Cond:
   __members__: ClassVar[dict[str, Cond]]
+  None_: ClassVar[Cond]
   Always: ClassVar[Cond]
   Once: ClassVar[Cond]
   FirstUseEver: ClassVar[Cond]
@@ -850,6 +925,7 @@ class Cond:
 
 class TableFlags:
   __members__: ClassVar[dict[str, TableFlags]]
+  None_: ClassVar[TableFlags]
   Resizable: ClassVar[TableFlags]
   Reorderable: ClassVar[TableFlags]
   Hideable: ClassVar[TableFlags]
@@ -896,6 +972,7 @@ class TableFlags:
 
 class TableColumnFlags:
   __members__: ClassVar[dict[str, TableColumnFlags]]
+  None_: ClassVar[TableColumnFlags]
   Disabled: ClassVar[TableColumnFlags]
   DefaultHide: ClassVar[TableColumnFlags]
   DefaultSort: ClassVar[TableColumnFlags]
@@ -933,6 +1010,7 @@ class TableColumnFlags:
 
 class TableRowFlags:
   __members__: ClassVar[dict[str, TableRowFlags]]
+  None_: ClassVar[TableRowFlags]
   Headers: ClassVar[TableRowFlags]
   def __init__(self, value: int) -> None: ...
   def __int__(self) -> int: ...
@@ -944,6 +1022,7 @@ class TableRowFlags:
 
 class TableBgTarget:
   __members__: ClassVar[dict[str, TableBgTarget]]
+  None_: ClassVar[TableBgTarget]
   RowBg0: ClassVar[TableBgTarget]
   RowBg1: ClassVar[TableBgTarget]
   CellBg: ClassVar[TableBgTarget]
@@ -957,6 +1036,7 @@ class TableBgTarget:
 
 class Key:
   __members__: ClassVar[dict[str, Key]]
+  None_: ClassVar[Key]
   Tab: ClassVar[Key]
   LeftArrow: ClassVar[Key]
   RightArrow: ClassVar[Key]
@@ -1508,21 +1588,15 @@ def BeginMainMenuBar() -> bool: ...
 def EndMainMenuBar() -> None: ...
 def BeginMenu(label: str, enabled: bool = True) -> bool: ...
 def EndMenu() -> None: ...
-@overload
 def MenuItem(
   label: str,
   shortcut: str | None = None,
   selected: bool = False,
   enabled: bool = True,
-) -> bool | tuple[bool, bool]:
-  """The two native overloads accept the same Python types; the result can be bool or (changed, selected)."""
-
-@overload
-def MenuItem(
-  label: str, shortcut: str, p_selected: bool, enabled: bool = True
-) -> bool | tuple[bool, bool]:
-  """The two native overloads accept the same Python types; the result can be bool or (changed, selected)."""
-
+) -> bool: ...
+def MenuItem2(
+  label: str, shortcut: str | None, p_selected: bool, enabled: bool = True
+) -> tuple[bool, bool]: ...
 def BeginTooltip() -> bool:
   """Call EndTooltip only when this returns True."""
 

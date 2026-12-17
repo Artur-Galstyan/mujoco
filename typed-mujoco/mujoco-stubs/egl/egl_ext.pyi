@@ -29,11 +29,17 @@ class _OpaquePointer(ctypes._Pointer[ctypes.Structure]):
 
 class _EGLDisplay(_OpaquePointer): ...
 class _EGLDeviceEXT(_OpaquePointer): ...
+class _EGLConfig(_OpaquePointer): ...
+class _EGLContext(_OpaquePointer): ...
+class _EGLSurface(_OpaquePointer): ...
 
 EGLDisplay = _EGLDisplay
 EGLDeviceEXT = _EGLDeviceEXT
+EGLConfig = _EGLConfig
 
+EGL_NO_CONTEXT: _EGLContext
 EGL_NO_DISPLAY: _EGLDisplay
+EGL_NO_SURFACE: _EGLSurface
 EGL_CUDA_DEVICE_NV: int
 PFNEGLQUERYDEVICESEXTPROC: type[ctypes._CFunctionType]
 EGL_PLATFORM_DEVICE_EXT: int

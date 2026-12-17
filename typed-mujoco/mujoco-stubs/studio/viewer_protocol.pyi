@@ -40,6 +40,7 @@ class ViewerConfig:
   http_port: int = 0
   private: bool = False
   open_browser: bool = False
+  max_spectators: int = 32
   hot_reload: str = ''
 
 @dataclass(frozen=True)
@@ -101,6 +102,36 @@ class Viewer(abc.ABC):
     """Return all pending latest snapshots from the simulation."""
   def dispatch(self, message: messages.Message) -> None:
     """Dispatch a message to registered handlers in priority order."""
+  @property
+  def gui_host(self) -> Any:
+    """The designated top-level host plugin for this viewer, or None."""
+  @gui_host.setter
+  def gui_host(self, host: Any) -> None: ...
+  @property
+  def hosted_guis(self) -> tuple[messages.HostedGui, ...]:
+    """Hosted GUIs submitted on the latest frame, in submission order."""
+  def hosted_gui(self, name_or_id: str) -> messages.HostedGui | None:
+    """Find an active ``HostedGui`` by exact name or ``###id``."""
+  def hosted_gui_owner(self, gui: messages.HostedGui) -> Any | None:
+    """Return the registered ``ViewerPlugin`` that owns ``gui``, or None."""
+  def build_hosted_gui(self, gui: messages.HostedGui) -> None:
+    """Build a submitted hosted GUI during the active ``HostGuiEvent``."""
+  def submit_hosted_gui(
+    self,
+    name: str,
+    build_gui: messages.BuildGuiFn,
+    *,
+    default_open: bool = True,
+    description: str = '',
+    shape_hint: messages.GuiShapeHint | None = None,
+    owner: Any = None,
+  ) -> messages.HostedGui:
+    """Queue an app-hosted GUI to be built during this frame's HostGuiEvent."""
+  def dispatch_gui(self) -> None:
+    """Run one GUI frame: collect submissions, host them, draw fallbacks."""
+  @property
+  def status_bar_window(self) -> tuple[float, float, float, float] | None:
+    """Browser-provided ``(x, y, w, h)`` rect for StatusBar, or None."""
   def load_model(self, model: mujoco.MjModel, model_path: str = '') -> None:
     """Deep-copy a model and create fresh data for the viewer."""
   @abc.abstractmethod

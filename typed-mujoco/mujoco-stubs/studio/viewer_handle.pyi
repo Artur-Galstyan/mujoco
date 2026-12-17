@@ -75,7 +75,9 @@ class ViewerHandle:
     watch: Iterable[str | os.PathLike[str]] = (),
   ) -> None:
     """Publish ``model`` to sim plugins and the viewer."""
-  def reload(self) -> None:
+  def request_stop(self) -> None:
+    """Ask the sim loop to exit; safe to call from any thread."""
+  def reload(self, keep_state: bool = False) -> None:
     """Reload the current model, as the Reload button does."""
   def sync(
     self,

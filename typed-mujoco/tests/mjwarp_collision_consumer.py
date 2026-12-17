@@ -41,7 +41,9 @@ from mujoco.mjx.third_party.mujoco_warp._src.types import (
   GeomType,
   Model,
   RenderContext,
+  mat23f,
   mat43,
+  vec8f,
 )
 
 
@@ -69,7 +71,9 @@ def collision_pipeline(m: Model, d: Data) -> None:
 
 
 def kernels_and_builders() -> None:
-  kernel = collision_convex.ccd_kernel_builder(0, 1, 12, 12, False, 0, 1, 0)
+  kernel = collision_convex.ccd_kernel_builder(
+    12, 12, False, 0, 1, ((0, 1, 0),), False
+  )
   assert_type(kernel, wp.Kernel)
   assert_type(
     collision_convex.ccd_hfield_kernel_builder(0, 1, 12, 12, 0, 0), wp.Kernel
@@ -82,12 +86,10 @@ def kernels_and_builders() -> None:
   assert_type(
     collision_convex.vec_maxconpair(), collision_convex.vec_maxconpair
   )
+  assert_type(vec8f(0.0, 1.0), vec8f)
   assert_type(
-    collision_primitive_core.vec8f(0.0, 1.0), collision_primitive_core.vec8f
-  )
-  assert_type(
-    collision_primitive_core.mat23f(wp.vec3(), wp.vec3()),
-    collision_primitive_core.mat23f,
+    mat23f(wp.vec3(), wp.vec3()),
+    mat23f,
   )
 
 
@@ -99,19 +101,17 @@ def analytic_functions(
     collision_primitive_core.plane_sphere(v, v, v, 1.0), tuple[float, wp.vec3]
   )
   assert_type(
-    collision_primitive_core.sphere_sphere(v, 1.0, v, 1.0),
+    collision_primitive_core.sphere_sphere(v, 1.0, v, 1.0, v, v),
     tuple[float, wp.vec3, wp.vec3],
   )
   assert_type(
     collision_primitive_core.capsule_capsule(v, v, 1.0, 1.0, v, v, 1.0, 1.0),
-    tuple[
-      wp.vec2, collision_primitive_core.mat23f, collision_primitive_core.mat23f
-    ],
+    tuple[wp.vec2, mat23f, mat23f],
   )
   assert_type(g1.pos, wp.vec3)
   assert_type(g1.vert, wp.array[wp.vec3])
   assert_type(g2.margin, float)
-  result = collision_gjk.gjk(1e-6, 12, g1, g2, v, v, 0, 1, 0.0, False)
+  result = collision_gjk.gjk(1e-6, 12, g1, g2, v, v, 0, 1, 0.0, False, False)
   assert_type(result, collision_gjk.GJKResult)
   assert_type(result.separated, bool)
   assert_type(result.simplex, mat43)

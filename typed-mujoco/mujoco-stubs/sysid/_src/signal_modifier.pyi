@@ -30,6 +30,14 @@ def get_sensor_indices(
 ) -> list[int]:
   """Get sensor indices from a sensor configuration dictionary."""
 
+def build_per_column_delays(
+  ts: timeseries.TimeSeries,
+  default_delay: float,
+  sensor_delays: Mapping[str, float] | None,
+  predicted_data: bool,
+) -> list[float]:
+  """Build a per-column delay list from default and per-sensor delays."""
+
 def apply_bias(
   ts: timeseries.TimeSeries,
   sensor_name: str,

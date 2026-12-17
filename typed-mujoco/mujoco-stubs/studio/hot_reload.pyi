@@ -72,3 +72,6 @@ def tick(
   host: viewer_protocol.Viewer | viewer_handle.ViewerHandle,
 ) -> None:
   """Hot-reload changed plugin modules into a registry, if enabled."""
+
+def unwind_imgui_frame() -> None:
+  """Close the ImGui/ImPlot Begin*/Push* calls a handler left open."""

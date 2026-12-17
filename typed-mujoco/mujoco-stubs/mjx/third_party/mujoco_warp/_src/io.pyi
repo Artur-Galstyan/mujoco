@@ -24,7 +24,7 @@ import mujoco
 from mujoco.mjx.third_party.mujoco_warp._src import types
 
 CONTACT_EXCLUDE_INCLUDE: int
-CONTACT_EXCLUDE_PASSIVE: int
+CONTACT_EXCLUDE_GAP: int
 
 class _MBlockLayout(TypedDict):
   total: int
@@ -70,7 +70,7 @@ def get_data_into(
 def reset_data(
   m: types.Model,
   d: types.Data,
-  reset: wp.array[bool] | wp.array[int] | None = ...,
+  reset: wp.array | None = ...,
 ) -> None: ...
 def reset_data_keyframe(
   m: types.Model, d: types.Data, key: int | wp.array[int]

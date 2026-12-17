@@ -156,6 +156,13 @@ class TendonType(enum.IntEnum):
   FIXED = 0
   SPATIAL = 1
 
+class TendonRef(enum.IntEnum):
+  """Tension reference rule for frictional tendons."""
+
+  MEAN = 0
+  FIRST = 1
+  LAST = 2
+
 class WrapType(enum.IntEnum):
   """Type of tendon wrap object."""
 
@@ -208,6 +215,7 @@ class ConstraintType(enum.IntEnum):
   CONTACT_FRICTIONLESS = 5
   CONTACT_PYRAMIDAL = 6
   CONTACT_ELLIPTIC = 7
+  FRICTION_CAPSTAN = 8
 
 class CamLightType(enum.IntEnum):
   """Type of camera light."""
@@ -331,6 +339,13 @@ class ModelJAX(PyTreeNode):
   mesh_convex: tuple[ConvexMesh, ...]
   tendon_hasfrictionloss: npt.NDArray[np.bool_]
   tendon_iscable: npt.NDArray[np.bool_]
+  ncap: int
+  tendon_tensionref: npt.NDArray[np.int_]
+  tendon_capadr: npt.NDArray[np.int_]
+  tendon_capnum: npt.NDArray[np.int_]
+  cap_tendonid: npt.NDArray[np.int_]
+  cap_wrapid: npt.NDArray[np.int_]
+  wrap_capstan: jax.Array
   wrap_inside_maxiter: int
   wrap_inside_tolerance: float
   wrap_inside_z_init: float
@@ -698,8 +713,12 @@ class DataJAX(PyTreeNode):
   ten_wrapadr: jax.Array
   ten_wrapnum: jax.Array
   ten_J: jax.Array
+  ten_Jslip: jax.Array
   wrap_obj: jax.Array
   wrap_xpos: jax.Array
+  cap_beta: jax.Array
+  cap_weight: jax.Array
+  ten_tref: jax.Array
   actuator_moment: jax.Array
   crb: jax.Array
   M: jax.Array

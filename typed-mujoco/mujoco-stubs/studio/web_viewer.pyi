@@ -34,6 +34,9 @@ class WebViewer(viewer_protocol.Viewer):
   @property
   def port(self) -> int:
     """Public HTTP/WebSocket port bound by this viewer."""
+  @property
+  def status_bar_window(self) -> tuple[float, float, float, float] | None:
+    """Browser-reported ``(x, y, w, h)`` rect for the remote StatusBar."""
   def prepare_next_frame(self) -> bool:
     """Advance to the next headless frame; return False if disconnected."""
   def sync(self) -> None:

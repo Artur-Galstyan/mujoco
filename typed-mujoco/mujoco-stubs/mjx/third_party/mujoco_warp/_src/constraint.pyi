@@ -22,5 +22,7 @@ from mujoco.mjx.third_party.mujoco_warp._src.types import (
 def make_constraint(m: Model, d: Data) -> None:
   """Creates constraint jacobians and other supporting data."""
 
+def make_constraint_rows(m: Model, d: Data, island_rows: bool) -> None: ...
+def capstan_tref_refresh(m: Model, d: Data) -> None: ...
 def regularize_constraint(m: Model, d: Data) -> None:
   """Regularizes constraints against effective metric (discrete integrator)."""

@@ -19,12 +19,12 @@ from typing import Any
 import warp as wp
 
 from mujoco.mjx.third_party.mujoco_warp._src.passive import (
-  _EfmContact,
   _FlexScratch,
 )
 from mujoco.mjx.third_party.mujoco_warp._src.types import (
   Data,
   Model,
+  mat66,
 )
 
 zero_sleeping_dofs: wp.Kernel
@@ -42,9 +42,12 @@ def deriv_rne_body2jnt_sparse(
 def deriv_rne_vel(m: Model, d: Data, out: wp.array[float]) -> None:
   """Compute RNE velocity derivatives and add to the output."""
 
-def deriv_smooth_vel(m: Model, d: Data, out: wp.array[float]) -> None:
-  """Analytical derivative of smooth forces w.r.t. velocities."""
-
+def deriv_smooth_vel(
+  m: Model,
+  d: Data,
+  out: wp.array[float],
+  free_block: wp.array2d[mat66] | None = ...,
+) -> None: ...
 def eff_build(m: Model, d: Data) -> None:
   """Builds the implicit effective metric for the current position state."""
 
@@ -52,9 +55,11 @@ def eff_shift(m: Model, d: Data) -> None: ...
 def eff_actuation(m: Model, d: Data) -> None:
   """Evaluates actuation-stage metric terms and factors the backbone qH."""
 
+def has_efm_con(m: Model, efm_con: tuple | None = ...) -> bool: ...
+def unpack_efm_con(m: Model, d: Data, efm_con: tuple) -> tuple: ...
 def eff_mul_m_scratch(
   m: Model, d: Data
-) -> tuple[_EfmContact | None, _FlexScratch | None]:
+) -> tuple[tuple | None, _FlexScratch | None]:
   """Builds the eff_mul_m efm_con and flex_scratch arguments."""
 
 def eff_mul_m(
@@ -63,7 +68,7 @@ def eff_mul_m(
   res: wp.array[float],
   vec: wp.array[float],
   skip: wp.array[bool] | None = ...,
-  efm_con: _EfmContact | None = ...,
+  efm_con: tuple | None = ...,
   flex_scratch: _FlexScratch | None = ...,
 ) -> None:
   """Multiplies vector by effective metric M_hat = M + h*D + h^2*K."""
@@ -72,6 +77,8 @@ def eff_prec_fold(
   m: Model,
   d: Data,
   tw_diag: wp.array[float] | None = ...,
+  tree_blk_val: wp.array | None = ...,
+  tree_blk_active: wp.array | None = ...,
   efm_con: tuple[Any, ...] | None = ...,
 ) -> None: ...
 def eff_prec(
@@ -83,8 +90,15 @@ def eff_prec(
   tw_diag: wp.array[float] | None = ...,
   skip: wp.array[bool] | None = ...,
   chol_scratch: wp.array[float] | None = ...,
+  tree_blk_val: wp.array | None = ...,
+  tree_blk_active: wp.array | None = ...,
 ) -> None: ...
 def eff_solve(
-  m: Model, d: Data, qacc: wp.array[float], qfrc: wp.array[float] | None = ...
-) -> None:
-  """Solves the effective metric system M_hat * qacc = qfrc_eff."""
+  m: Model,
+  d: Data,
+  qacc: wp.array[float],
+  qfrc: wp.array[float] | None = ...,
+  efm_con: tuple | None = ...,
+  skip: wp.array | None = ...,
+  tol_floor: float = ...,
+) -> None: ...

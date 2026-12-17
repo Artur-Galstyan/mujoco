@@ -38,6 +38,16 @@ def wrap_inside(
   end: wp.vec4, radius: float
 ) -> tuple[float, wp.vec2, wp.vec2]: ...
 @wp.func
+def wrap_geom(
+  x0: wp.vec3,
+  x1: wp.vec3,
+  pos: wp.vec3,
+  mat: wp.mat33,
+  radius: float,
+  geomtype: int,
+  side: wp.vec3,
+) -> tuple[float, wp.vec3, wp.vec3, float]: ...
+@wp.func
 def wrap(
   x0: wp.vec3,
   x1: wp.vec3,
@@ -73,6 +83,8 @@ def muscle_bias_len_deriv(
 def muscle_gain_vel_deriv(
   len: float, vel: float, lengthrange: wp.vec2, acc0: float, prm: types.vec10
 ) -> float: ...
+@wp.func
+def actuator_disabled(disableactuator: int, group: int) -> bool: ...
 @wp.func
 def muscle_dynamics_timescale(
   dctrl: float, tau_act: float, tau_deact: float, smooth_width: float
@@ -137,6 +149,8 @@ def inside_geom(
   pos: wp.vec3, mat: wp.mat33, size: wp.vec3, geomtype: int, point: wp.vec3
 ) -> bool: ...
 @wp.func
+def equality_polynomial(data: types.vec12, x: float) -> tuple[float, float]: ...
+@wp.func
 def poly_potential(
   linear: float, poly: wp.vec2, x: float, flg_odd: int
 ) -> float: ...
@@ -191,6 +205,30 @@ def tendon_damping_total(
   tenid: int,
 ) -> tuple[float, wp.vec2]: ...
 @wp.func
+def tendon_spring_damper(
+  tendon_actuatorid: wp.array[int],
+  tendon_plasticadr: wp.array[int],
+  tendon_stiffness: wp.array2d[float],
+  tendon_stiffnesspoly: wp.array2d[wp.vec2],
+  tendon_damping: wp.array2d[float],
+  tendon_dampingpoly: wp.array2d[wp.vec2],
+  tendon_lengthspring: wp.array2d[wp.vec2],
+  actuator_trntype: wp.array[int],
+  actuator_trnid: wp.array[wp.vec2i],
+  actuator_damping: wp.array2d[float],
+  actuator_dampingpoly: wp.array2d[wp.vec2],
+  actuator_gear: wp.array2d[wp.spatial_vectorf],
+  plastic_in: wp.array2d[float],
+  ten_length_in: wp.array2d[float],
+  ten_velocity_in: wp.array2d[float],
+  worldid: int,
+  tenid: int,
+  ten_type: int,
+  dsbl_spring: bool,
+  dsbl_damper: bool,
+  frc: float,
+) -> float: ...
+@wp.func
 def dof_armature_total(
   jnt_actuatorid: wp.array[int],
   dof_jntid: wp.array[int],
@@ -213,6 +251,8 @@ def tendon_armature_total(
   worldid: int,
   tenid: int,
 ) -> float: ...
+@wp.func
+def axis_frame(z: wp.vec3) -> wp.mat33: ...
 @wp.func
 def wrap_chain(
   end: wp.vec4,
@@ -261,7 +301,7 @@ def clamp_ctrl(
 ) -> float: ...
 @wp.func
 def tendon_cable(
-  tendon_type: int,
+  ttype: int,
   lower: float,
   upper: float,
   length: float,

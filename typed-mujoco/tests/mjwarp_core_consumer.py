@@ -113,7 +113,7 @@ def check_types() -> None:
     io.load_trajectory('traj.npz', mjm, mjd),
     npt.NDArray[np.float32 | np.float64],
   )
-  assert_type(io.CONTACT_EXCLUDE_PASSIVE, int)
+  assert_type(io.CONTACT_EXCLUDE_GAP, int)
 
 
 def check_enums() -> None:

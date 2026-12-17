@@ -23,6 +23,7 @@ import warp as wp
 import mujoco
 from mujoco.mjx.third_party.mujoco_warp._src.types import (
   RenderContext,
+  vec8,
 )
 
 _FloatArray: TypeAlias = npt.NDArray[np.floating]
@@ -38,6 +39,17 @@ def texture_pixels(
   mjm: mujoco.MjModel, tex_id: int
 ) -> npt.NDArray[np.uint8]: ...
 def create_warp_texture(mjm: mujoco.MjModel, tex_id: int) -> wp.Texture2D: ...
+@wp.func
+def compute_fisheye_ray(
+  fovy: float,
+  sensorsize: wp.vec2,
+  intrinsic: wp.vec4,
+  distortion: vec8,
+  img_w: int,
+  img_h: int,
+  px: int,
+  py: int,
+) -> wp.vec3: ...
 @wp.func
 def compute_ray(
   projection: int,
@@ -102,4 +114,6 @@ def create_render_context(
   splat_group_id: _IntArray | None = ...,
   deterministic: bool = ...,
   backend: str = ...,
+  splat_min_transmittance: float = ...,
+  splat_depth_transmittance_threshold: float = ...,
 ) -> RenderContext: ...

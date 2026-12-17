@@ -21,7 +21,11 @@ import mujoco
 
 _Stage: TypeAlias = Any
 _Path: TypeAlias = Any
+_Layer: TypeAlias = Any
 
 class LayerSink:
   def __init__(self, arg0: _Stage, /) -> None: ...
   def update(self, arg0: mujoco.MjData, arg1: Sequence[_Path], /) -> None: ...
+  def write_to_layer(
+    self, data: mujoco.MjData, layer: _Layer, time_code: float | None = None
+  ) -> None: ...

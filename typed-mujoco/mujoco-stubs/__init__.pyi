@@ -46,6 +46,7 @@ from mujoco._constants import mjDISABLESTRING as mjDISABLESTRING
 from mujoco._constants import mjENABLESTRING as mjENABLESTRING
 from mujoco._constants import mjFRAMESTRING as mjFRAMESTRING
 from mujoco._constants import mjLABELSTRING as mjLABELSTRING
+from mujoco._constants import mjMAXCAPBEND as mjMAXCAPBEND
 from mujoco._constants import mjMAXCONPAIR as mjMAXCONPAIR
 from mujoco._constants import mjMAXFLEXNODES as mjMAXFLEXNODES
 from mujoco._constants import mjMAXIMP as mjMAXIMP
@@ -159,6 +160,7 @@ from mujoco._enums import mjtStage as mjtStage
 from mujoco._enums import mjtState as mjtState
 from mujoco._enums import mjtStereo as mjtStereo
 from mujoco._enums import mjtTendon as mjtTendon
+from mujoco._enums import mjtTendonRef as mjtTendonRef
 from mujoco._enums import mjtTexture as mjtTexture
 from mujoco._enums import mjtTextureRole as mjtTextureRole
 from mujoco._enums import mjtTimer as mjtTimer
