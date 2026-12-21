@@ -1298,7 +1298,7 @@ class mjCFlex : public mjCFlex_, private mjsFlex {
   // gauge of the lowest frame or body which contains the bodies of the vertices and nodes
   mjCGauge BodyGauge() const;
 
-  static constexpr int kNumEdges[3] = {1, 3, 6};  // number of edges per element indexed by dim
+  static constexpr int kNumEdges[4] = {0, 1, 3, 6};  // number of edges per element indexed by dim
 
 
  private:
@@ -1773,10 +1773,17 @@ class mjCTexture_ : public mjCBase {
   std::string              file_;
   std::string              content_type_;
   std::vector<std::string> cubefiles_;
+  std::vector<double>      colors_;
+  std::vector<double>      stops_;
+  std::vector<double>      params_;
   std::string              spec_file_;
   std::string              spec_content_type_;
   std::vector<std::string> spec_cubefiles_;
+  std::vector<double>      spec_colors_;
+  std::vector<double>      spec_stops_;
+  std::vector<double>      spec_params_;
   bool                     byref_ = false;  // compiled by reference: no payload in the model
+  bool                     raw_   = false;  // compiled as verbatim file bytes in tex_data
 };
 
 class mjCTexture : public mjCTexture_, private mjsTexture {
@@ -1803,17 +1810,36 @@ class mjCTexture : public mjCTexture_, private mjsTexture {
   // what compilation reads from the spec, names excluded: the key of mjs_dedupAssets
   std::string AssetKey() const;
 
-  std::string               File() const { return file_; }
-  std::string               ResolvedFilePath() const;  // modelfiledir + texturedir + file
-  std::string               get_content_type() const { return content_type_; }
-  std::vector<std::string>  get_cubefiles() const { return cubefiles_; }
-  bool                      ByReference() const { return byref_; }
+  std::string                File() const { return file_; }
+  std::string                ResolvedFilePath() const;  // modelfiledir + texturedir + file
+  std::string                get_content_type() const { return content_type_; }
+  std::vector<std::string>   get_cubefiles() const { return cubefiles_; }
+  const std::vector<double>& get_colors() const { return colors_; }
+  const std::vector<double>& get_stops() const { return stops_; }
+  const std::vector<double>& get_params() const { return params_; }
+  bool                       ByReference() const { return byref_; }
+  bool                       IsRaw() const { return raw_; }
+  mjtSize                    DataNum() const {
+    if (byref_) { return 0; }
+    if (raw_) { return data_.size(); }
+    return static_cast<mjtSize>(nchannel) * width * height;
+  }
   void                      SetNeedScalar(bool need_scalar) { need_scalar_ = need_scalar; }
   const std::vector<float>& ScalarData() const { return scalar_; }
   void                      EvalScalar2D(int w, int h, std::vector<float>& out) const;
+  static bool               IsHalfOpen2D(mjtBuiltin b) {
+    return b != mjBUILTIN_NONE &&
+           b != mjBUILTIN_GRADIENT &&
+           b != mjBUILTIN_CHECKER &&
+           b != mjBUILTIN_FLAT &&
+           b != mjBUILTIN_PYRAMID &&
+           b != mjBUILTIN_RAMP &&
+           b != mjBUILTIN_DOME;
+  }
 
-  // decode a texture file as compilation stores it: a PNG to the given channels, a KTX as the raw
-  // blob of height 1, which requires channels 1; obj is only for error messages and may be null
+  // decode a texture file as compilation stores it: a PNG to the given channels, a KTX as raw
+  // bytes (returning w=0, h=0, requiring channels 1); obj is only for error messages and may be
+  // null
   static void Decode(const mjCBase*          obj,
                      mjResource*             resource,
                      const std::string&      mime_type,
@@ -1822,14 +1848,25 @@ class mjCTexture : public mjCTexture_, private mjsTexture {
                      unsigned int&           w,
                      unsigned int&           h,
                      bool&                   is_srgb);
+  static void DecodeBytes(const mjCBase*          obj,
+                          const char*             resource_name,
+                          const void*             buffer,
+                          mjtSize                 nbuffer,
+                          const std::string&      mime_type,
+                          int                     channels,
+                          std::vector<std::byte>& image,
+                          unsigned int&           w,
+                          unsigned int&           h,
+                          bool&                   is_srgb);
 
  private:
   // store texture into asset cache
   std::string GetCacheId(const mjResource* resource, const std::string& asset_type) const;
-  const char* Ineligible(const mjVFS* vfs) const;              // why not by reference, or nullptr
-  void        Builtin2D(void);                                 // make builtin 2D
-  void        BuiltinCube(void);                               // make builtin cube
-  void        Load2D(std::string filename, const mjVFS* vfs);  // load 2D from file
+  const char* Ineligible(const mjVFS* vfs) const;               // why not by reference, or nullptr
+  void        Builtin2D(void);                                  // make builtin 2D
+  void        BuiltinCube(void);                                // make builtin cube
+  void        LoadRaw(std::string filename, const mjVFS* vfs);  // load raw bytes from file
+  void        Load2D(std::string filename, const mjVFS* vfs);   // load 2D from file
   void        LoadCubeSingle(std::string  filename,
                              const mjVFS* vfs);    // load cube from single file
   void        LoadCubeSeparate(const mjVFS* vfs);  // load cube from separate files
@@ -1842,21 +1879,6 @@ class mjCTexture : public mjCTexture_, private mjsTexture {
                 unsigned int&           w,
                 unsigned int&           h,
                 bool&                   is_srgb);
-
-  static void LoadPNG(const mjCBase*          obj,
-                      mjResource*             resource,
-                      int                     channels,
-                      std::vector<std::byte>& image,
-                      unsigned int&           w,
-                      unsigned int&           h,
-                      bool&                   is_srgb);
-  static void LoadKTX(const mjCBase*          obj,
-                      mjResource*             resource,
-                      int                     channels,
-                      std::vector<std::byte>& image,
-                      unsigned int&           w,
-                      unsigned int&           h,
-                      bool&                   is_srgb);
 };
 
 

@@ -42,21 +42,6 @@ namespace mujoco::studio {
 // expand/collapse arrow.
 bool SectionHeader(const char* label, ImGuiTreeNodeFlags flags = 0, float arrow_scale = 0.55f);
 
-// Returns the default INI settings file path (~/.mujoco.ini).
-std::string GetDefaultIniPath();
-
-// Loads the GUI theme from an INI file (defaults to ~/.mujoco.ini if empty).
-GuiTheme LoadTheme(const std::string& ini_path = "", GuiTheme def_theme = GuiTheme::kLight);
-
-// Loads settings from an INI file into ImGui and returns the loaded theme.
-GuiTheme LoadSettings(const std::string& ini_path = "", GuiTheme def_theme = GuiTheme::kLight);
-
-// Saves settings (including ImGui state and theme) to an INI file.
-void SaveSettings(GuiTheme theme, const std::string& ini_path = "");
-
-// Resets configuration INI file.
-void ResetConfig(const std::string& ini_path = "");
-
 // Rescales all dock node widths by the given ratio.
 void RescaleDock(float ratio);
 
@@ -97,6 +82,17 @@ struct DockNodes {
 
 // Returns the dock node IDs from the standard Studio docking layout.
 DockNodes GetDockNodes();
+
+// Draws the viewport overlay in the top-left corner of `workspace_rect`
+// (x, y, w, h from ConfigureDockingLayout): a camera selector and Align split
+// pill (muted reticle when already aligned, bright once moved) plus quick
+// toggles for common visualization flags (contact points/forces, joints,
+// convex hull, transparency, wireframe, center of mass). Null `vis_options` or
+// `draw_mode` omit their toggles. Returns the height taken from the top of the
+// view so other overlays can sit below it (0 if `model` is null).
+float ViewportOverlayGui(const mjModel* model, mjvCamera& camera, int& camera_index,
+                         mjvOption* vis_options, mjrDrawMode* draw_mode,
+                         const ImVec4& workspace_rect);
 
 // logarithmically spaced real-time slow-down coefficients (percent)
 // clang-format off
@@ -171,13 +167,12 @@ struct SimulationGuiContext {
   bool* update_threadpool = nullptr;
   std::function<void()> reset;          // reset the physics state
   std::function<void()> reload;         // reload the model
-  std::function<void()> align;          // recenter the camera on the model
   std::function<void()> save_keyframe;  // save active state to key_idx
 };
 
-// The Simulation panel: reset / reload / align, a pause-run toggle, the speed
-// slider, the history scrubber, keyframe controls and the thread count. This is
-// a reusable view over the platform simulation objects; it holds no application
+// The Simulation panel: reset / reload, a pause-run toggle, the speed slider,
+// the history scrubber, keyframe controls and the thread count. This is a
+// reusable view over the platform simulation objects; it holds no application
 // state of its own.
 void SimulationGui(const SimulationGuiContext& ctx);
 

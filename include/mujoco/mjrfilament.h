@@ -314,18 +314,7 @@ typedef struct mjrfRenderRequest_ {
   mjrRect viewport;               // viewport (rect area) into which to render
   mjrfRenderTarget* target;       // target used for rendering (or nullptr for window rendering)
   int draw_mode;                  // method to use for drawing objects [mjrDrawMode]
-  mjtBool post_processing;        // enable post processing, enabled by default
-  mjtBool reflections;            // enable reflections, enabled by default
-  mjtBool shadows;                // enable shadows, enabled by default
-  mjtBool skybox;                 // enable skybox rendering, enabled by default
-  mjtBool haze;                   // enable horizon haze, enabled by default
-
-  // The headlight is a directional light aligned with this request's camera. It
-  // is a property of the request rather than of the scene, so that a scene
-  // rendered from several cameras is not lit by any one of them.
-  mjtBool headlight;              // enable the headlight, disabled by default
-  float headlight_color[3];       // headlight color, RGB
-  float headlight_intensity;      // headlight intensity, in lux
+  mjrfRenderOpts render_opts;     // additional rendering options [mjrfRenderOpts]
 } mjrfRenderRequest;
 
 // Initializes the mjrfRenderRequest to default values.
@@ -429,6 +418,7 @@ enum { mjMAX_VERTEX_ATTRIBUTES = 16 };
 typedef struct mjrfMeshConfig_ {
   mjtSize max_vertices;           // maximum number of vertices
   mjtSize max_indices;            // maximum number of indices
+  mjtSize max_wireframe_indices;  // wireframe line index count (even); 0 to auto-generate
   int num_attributes;             // number of defined attributes
   mjrVertexAttribute attributes[mjMAX_VERTEX_ATTRIBUTES];  // per-vertex attribute information
   mjtBool interleaved;            // true if vertex attributes are interleaved
@@ -451,6 +441,8 @@ typedef struct mjrfMeshData_ {
   const void* vertices[mjMAX_VERTEX_ATTRIBUTES];  // per-vertex attribute data arrays
   mjtSize num_indices;            // number of indices
   const void* indices;            // indices data array
+  mjtSize num_wireframe_indices;  // wireframe line indices (match config initially; 0 to keep)
+  const void* wireframe_indices;  // wireframe line indices (required if num_wireframe_indices > 0)
   mjtBool compute_bounds;         // if true, compute bounds from vertex positions
   float bounds_min[3];            // min bounds; assume unset if bounds_min == bounds_max
   float bounds_max[3];            // max bounds; assume unset if bounds_min == bounds_max
@@ -492,12 +484,6 @@ MJRFAPI void mjrf_removeSceneRenderable(mjrfScene* scene, mjrfRenderable* render
 
 // Sets the skybox (cube texture) for the scene.
 MJRFAPI void mjrf_setSceneSkybox(mjrfScene* scene, const mjrfTexture* texture);
-
-// Configures the scene based on the parameters in an mjModel.
-MJRFAPI void mjrf_configureSceneFromModel(mjrfScene* scene, const mjModel* model);
-
-// Sets the number of multi-sample anti-aliasing samples; values <= 1 disable MSAA.
-MJRFAPI void mjrf_setSceneMsaa(mjrfScene* scene, int samples);
 
 // Parameters for creating a light (mjrfLight).
 typedef struct mjrfLightParams_ {

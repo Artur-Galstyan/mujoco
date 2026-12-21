@@ -14,6 +14,7 @@
 
 #include "render/filament/core/renderable.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <functional>
@@ -143,7 +144,7 @@ void Renderable::SetMesh(const Mesh* mesh, int elem_offset, int elem_count) {
   } else {
     mju_error("Cannot set mesh for renderable with multiple parts.");
   }
-  curr_state_.wireframe = false;
+  curr_state_.wireframe = WireframeMode::kDisabled;
 }
 
 void Renderable::InitPartEntity(Part& part) {
@@ -331,10 +332,21 @@ void Renderable::Prepare(std::span<const mjrfRenderRequest*> requests,
     // here to take advantage of shared materials.
     material.selected = false;
 
+    if (material.haze_ratio >= 0.0f) {
+      material.haze_ratio =
+          std::clamp(request->render_opts.haze.ratio, 0.0f, 1.0f);
+      material.color[0] = request->render_opts.haze.color[0];
+      material.color[1] = request->render_opts.haze.color[1];
+      material.color[2] = request->render_opts.haze.color[2];
+      material.color[3] = request->render_opts.haze.color[3];
+    }
+
     DrawState draw_state;
     draw_state.cast_shadow = material.decor ? false : params_.cast_shadow;
     draw_state.receive_shadow = material.decor ? false : params_.receive_shadow;
-    draw_state.wireframe = (request->draw_mode == mjDRAW_MODE_WIREFRAME);
+    draw_state.wireframe = (request->draw_mode == mjDRAW_MODE_WIREFRAME)
+                               ? WireframeMode::kEnabled
+                               : WireframeMode::kDisabled;
 
     if (request->draw_mode == mjDRAW_MODE_SEGMENTATION_BY_COLOR) {
       constexpr double phi1 = 1.61803398874989484820;  // Cached Phi(1).
@@ -374,7 +386,8 @@ void Renderable::Prepare(std::span<const mjrfRenderRequest*> requests,
       material.orm_texture = nullptr;
     }
 
-    if (request->draw_mode == mjDRAW_MODE_DEFAULT_NO_TEXTURES) {
+    if (request->draw_mode == mjDRAW_MODE_DEFAULT_NO_TEXTURES ||
+        !request->render_opts.material.enable_textures) {
       material.color_texture = nullptr;
       material.metallic_texture = nullptr;
       material.roughness_texture = nullptr;
@@ -439,7 +452,7 @@ void Renderable::Prepare(std::span<const mjrfRenderRequest*> requests,
     const auto draw_mode = static_cast<mjrDrawMode>(request->draw_mode);
     const bool reflective =
         request->draw_mode == mjDRAW_MODE_DEFAULT &&
-        request->reflections &&
+        request->render_opts.reflection.enable &&
         (geom_type_ == mjGEOM_PLANE || geom_type_ == mjGEOM_BOX) &&
         material.reflectance > 0.0;
     if (reflective) {
@@ -463,8 +476,10 @@ void Renderable::Prepare(std::span<const mjrfRenderRequest*> requests,
     // would darken them by the Fresnel weight.
     material.reflectance = 0.0f;
 
+    const auto rgb_color_type = static_cast<mjrColorSpace>(
+        request->render_opts.material.rgb_color_type);
     draw_state.material_key = material_mgr_->PrepareMaterialInstance(
-        material, draw_mode, geom_type_, mesh);
+        material, draw_mode, geom_type_, mesh, rgb_color_type);
     draw_queue_.push_back(draw_state);
   }
 }
@@ -475,12 +490,12 @@ void Renderable::BindMaterialInstance(const mjrfRenderRequest& request) {
   }
 
   const DrawState& state = draw_queue_.front();
+  // Each setter updates curr_state_; SetWireframe may set kPending.
   SetHiddenParts(state.hidden_parts);
   ApplyCastShadows(state.cast_shadow);
   ApplyReceiveShadows(state.receive_shadow);
   SetWireframe(state.wireframe);
   SetMaterialInstance(state.material_key);
-  curr_state_ = state;
   draw_queue_.pop_front();
 }
 
@@ -583,33 +598,55 @@ void Renderable::ApplyReceiveShadows(bool receive_shadow) {
   }
 }
 
-void Renderable::SetWireframe(bool wireframe) {
+void Renderable::SetWireframe(WireframeMode mode) {
   static constexpr auto kWireframeType =
       filament::RenderableManager::PrimitiveType::LINES;
 
-  if (wireframe != curr_state_.wireframe) {
-    curr_state_.wireframe = wireframe;
+  if (mode == WireframeMode::kPending) {
+    mju_error("Cannot request WireframeMode::kPending.");
+  }
+  if (mode == curr_state_.wireframe) {
+    return;
+  }
+  const bool was_pending = (curr_state_.wireframe == WireframeMode::kPending);
+  const bool wireframe = (mode == WireframeMode::kEnabled);
+  curr_state_.wireframe = mode;
 
-    filament::RenderableManager& rm = GetEngine()->getRenderableManager();
-    for (Part& part : parts_) {
-      filament::VertexBuffer* vertex_buffer =
-          part.mesh->GetFilamentVertexBuffer();
-      filament::IndexBuffer* wireframe_index_buffer =
-          part.mesh->GetWireframeIndexBuffer();
-      if (wireframe && wireframe_index_buffer) {
-        // Triangle meshes have a dedicated line index buffer enumerating the
-        // three edges of each triangle, addressed by doubling the range.
-        rm.setGeometryAt(rm.getInstance(part.entity), 0, kWireframeType,
-                         vertex_buffer, wireframe_index_buffer,
-                         2 * part.elem_offset, 2 * part.elem_count);
-      } else {
-        // Line meshes are drawn as-is in both modes.
-        rm.setGeometryAt(rm.getInstance(part.entity), 0,
-                         wireframe ? kWireframeType
-                                   : part.mesh->GetPrimitiveType(),
-                         vertex_buffer, part.mesh->GetFilamentIndexBuffer(),
-                         part.elem_offset, part.elem_count);
+  filament::RenderableManager& rm = GetEngine()->getRenderableManager();
+  for (Part& part : parts_) {
+    filament::VertexBuffer* vertex_buffer =
+        part.mesh->GetFilamentVertexBuffer();
+    filament::IndexBuffer* wireframe_index_buffer =
+        part.mesh->GetWireframeIndexBuffer();
+    if (wireframe && wireframe_index_buffer) {
+      // Triangle meshes have a dedicated line index buffer (either custom or
+      // enumerating the three edges of each triangle).
+      auto [offset, count] =
+          part.mesh->GetWireframeRange(part.elem_offset, part.elem_count);
+      if (count == 0 && part.elem_count > 0) {
+        mju_warning(
+            "Wireframe sub-range rendering is unsupported for meshes with "
+            "custom wireframe indices.");
       }
+      rm.setGeometryAt(rm.getInstance(part.entity), 0, kWireframeType,
+                       vertex_buffer, wireframe_index_buffer, offset, count);
+    } else if (!wireframe || part.mesh->GetPrimitiveType() == kWireframeType) {
+      // Line meshes are drawn as-is in both modes.
+      rm.setGeometryAt(rm.getInstance(part.entity), 0,
+                       part.mesh->GetPrimitiveType(), vertex_buffer,
+                       part.mesh->GetFilamentIndexBuffer(), part.elem_offset,
+                       part.elem_count);
+    } else {
+      // Triangle mesh without a wireframe buffer yet: draw nothing rather
+      // than reinterpreting triangle indices as lines, and retry once uploaded.
+      // The buffer is never destroyed until ~Mesh, so binding (0, 0) once on
+      // entering kPending avoids redundant calls.
+      if (!was_pending) {
+        rm.setGeometryAt(rm.getInstance(part.entity), 0, kWireframeType,
+                         vertex_buffer, part.mesh->GetFilamentIndexBuffer(), 0,
+                         0);
+      }
+      curr_state_.wireframe = WireframeMode::kPending;
     }
   }
 }

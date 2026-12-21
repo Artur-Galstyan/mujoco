@@ -2097,7 +2097,11 @@ void mjCModel::IndexAssets() {
                                                          mjOBJ_TEXTURE,
                                                          hfield->spec_texture_,
                                                          "texture '%s' not found in hfield %d"));
-      if (hfield->spec.nrow == 0 && hfield->spec.ncol == 0) { tex->SetNeedScalar(true); }
+      if (hfield->spec.nrow == 0 &&
+          hfield->spec.ncol == 0 &&
+          !mjCTexture::IsHalfOpen2D(tex->spec.builtin)) {
+        tex->SetNeedScalar(true);
+      }
     }
   }
 }
@@ -2352,7 +2356,7 @@ void mjCModel::SetSizes() {
     nflexedge      += flexes_[i]->nedge;
     nflexelem      += flexes_[i]->nelem;
     nflexelemdata  += flexes_[i]->nelem * (flexes_[i]->dim + 1);
-    nflexelemedge  += flexes_[i]->nelem * mjCFlex::kNumEdges[flexes_[i]->dim - 1];
+    nflexelemedge  += flexes_[i]->nelem * mjCFlex::kNumEdges[flexes_[i]->dim];
     nflexshelldata += (int)flexes_[i]->shell.size();
     nflexcell      += flexes_[i]->NumCells();
     if (flexes_[i]->interpolated && flexes_[i]->elastic2d) { nflexcagevert += flexes_[i]->nvert; }
@@ -2432,10 +2436,7 @@ void mjCModel::SetSizes() {
   }
 
   // ntexdata
-  for (int i = 0; i < ntex; i++) {
-    const mjCTexture* tex  = textures_[i];
-    ntexdata              += static_cast<mjtSize>(tex->nchannel) * tex->width * tex->height;
-  }
+  for (int i = 0; i < ntex; i++) { ntexdata += textures_[i]->DataNum(); }
 
   // nwrap and ncap
   for (int i = 0; i < ntendon; i++) {
@@ -3608,7 +3609,8 @@ void mjCModel::CopyObjects(mjModel* m) {
                    pfl->bending.data(),
                    pfl->bending.size());
     }
-    m->flex_damping[i] = (mjtNum)pfl->damping;
+    m->flex_damping[i]   = (mjtNum)pfl->damping;
+    m->flex_viscosity[i] = (mjtNum)pfl->viscosity;
     mjuu_copyvec(m->flex_yield + 2 * i, pfl->stressyield, 2);
     int flex_pnum           = pfl->PlasticNum();
     m->flex_plasticadr[i]   = flex_pnum > 0 ? flex_padr : -1;
@@ -3627,8 +3629,8 @@ void mjCModel::CopyObjects(mjModel* m) {
     m->flex_edgenum[i]      = pfl->nedge;
     m->flex_elemadr[i]      = elem_adr;
     m->flex_elemdataadr[i]  = elemdata_adr;
-    m->flex_elemedgeadr[i]  = elemedge_adr;
-    m->flex_shellnum[i]     = (int)pfl->shell.size() / pfl->dim;
+    m->flex_elemedgeadr[i]  = (pfl->dim > 0 && pfl->nelem > 0) ? elemedge_adr : -1;
+    m->flex_shellnum[i]     = pfl->dim > 0 ? (int)pfl->shell.size() / pfl->dim : 0;
     m->flex_shelldataadr[i] = m->flex_shellnum[i] ? shelldata_adr : -1;
     if (pfl->texcoord_.empty()) {
       m->flex_texcoordadr[i] = -1;
@@ -3646,9 +3648,11 @@ void mjCModel::CopyObjects(mjModel* m) {
     }
     m->flex_elemnum[i] = pfl->nelem;
     memcpy(m->flex_elem + elemdata_adr, pfl->elem_.data(), pfl->elem_.size() * sizeof(int));
-    memcpy(m->flex_elemedge + elemedge_adr,
-           pfl->edgeidx_.data(),
-           pfl->edgeidx_.size() * sizeof(int));
+    if (!pfl->edgeidx_.empty()) {
+      memcpy(m->flex_elemedge + elemedge_adr,
+             pfl->edgeidx_.data(),
+             pfl->edgeidx_.size() * sizeof(int));
+    }
     memcpy(m->flex_elemlayer + elem_adr, pfl->elemlayer.data(), pfl->nelem * sizeof(int));
     if (m->flex_shellnum[i]) {
       memcpy(m->flex_shell + shelldata_adr, pfl->shell.data(), pfl->shell.size() * sizeof(int));
@@ -3681,7 +3685,8 @@ void mjCModel::CopyObjects(mjModel* m) {
       }
     }
 
-    if (!pfl->rigid &&
+    if (pfl->dim > 0 &&
+        !pfl->rigid &&
         m->flex_edgeequality[i] == 0 &&
         !pfl->edgestiffness &&
         !pfl->edgedamping &&
@@ -3810,7 +3815,7 @@ void mjCModel::CopyObjects(mjModel* m) {
     edge_adr      += pfl->nedge;
     elem_adr      += pfl->nelem;
     elemdata_adr  += (pfl->dim + 1) * pfl->nelem;
-    elemedge_adr  += (pfl->kNumEdges[pfl->dim - 1]) * pfl->nelem;
+    elemedge_adr  += (pfl->kNumEdges[pfl->dim]) * pfl->nelem;
     shelldata_adr += (int)pfl->shell.size();
     texcoord_adr  += (int)pfl->texcoord_.size() / 2;
     bvh_adr       += pfl->tree.Nbvh();
@@ -3921,6 +3926,7 @@ void mjCModel::CopyObjects(mjModel* m) {
     m->tex_width[i]      = ptex->width;
     m->tex_nchannel[i]   = ptex->nchannel;
     m->tex_adr[i]        = data_adr;
+    m->tex_datanum[i]    = 0;
 
     // by reference: no payload, the resolved path is in paths at tex_pathadr
     if (ptex->ByReference()) {
@@ -3928,8 +3934,9 @@ void mjCModel::CopyObjects(mjModel* m) {
       continue;
     }
 
-    // copy rgb data
-    mjtSize nbytes = static_cast<mjtSize>(ptex->nchannel) * ptex->width * ptex->height;
+    // copy pixel or raw file bytes
+    mjtSize nbytes    = ptex->DataNum();
+    m->tex_datanum[i] = nbytes;
     memcpy(m->tex_data + data_adr, ptex->data_.data(), nbytes);
 
     // the model has the pixels now; the next compile loads them again
