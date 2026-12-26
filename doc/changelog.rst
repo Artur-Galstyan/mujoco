@@ -195,6 +195,9 @@ System Identification
 
      **Migration:** Pass ``target="both"`` explicitly to preserve the previous behavior.
 
+- Added ``mujoco.sysid.calculate_robust_intervals`` and ``mujoco.sysid.RobustIntervals`` for correlation-aware
+  cluster-jackknife (CR3) confidence intervals on autocorrelated tracking residuals, with proportional sub-window
+  fallback for fewer than ``min_clusters`` sequences and reliability diagnostics (``warnings`` and ``is_reliable``).
 - Fixed a one-timestep lag in ``mujoco.sysid`` simulated sensor timestamps: ``arrays2traj`` now stamps ``sensordata``
   with exact pre-step simulation times (matching when :ref:`mj_step` evaluates sensors), ``timeseries2array`` rolls out
   all control steps instead of dropping the last control, and ``model_residual`` aligns pre-step states and
@@ -235,6 +238,11 @@ Bug fixes
 - Fixed an ``ImportError`` when importing ``mujoco.rendering.filament.renderer`` on Python 3.11. Previously, the module
   imported ``collections.abc.Buffer``, which only exists in Python 3.12 and later (:issue:`3726`, reported by
   :github:user:`wpumacay`). Based on a fix by :github:user:`guptaishaan`.
+- Fixed constraint row counts for flex equalities. With dense Jacobians, dropping zero rows from edge or strain
+  constraints could give subsequent rows the wrong ``mjData.efc_diagA``. Dropped edge rows could also give bodies in
+  later :ref:`connect<equality-connect>` and :ref:`weld<equality-weld>` constraints the wrong ``mjData.cfrc_ext``.
+  With sparse Jacobians, a flex with both a moving edge and an edge between a static and a mocap body could fail to
+  load with a ``ne mis-allocation`` error. MuJoCo Warp now also skips edges with no DOFs.
 - When converting MJCF to USD, ``UsdGeomCamera`` ``clippingRange`` now correctly exports in stage units (previously
   exported 100x too large; :issue:`3990`, reported by :github:user:`code3hr`). Contribution by
   :github:user:`sylvesterkaczmarek` (:pr:`4000`).
@@ -267,8 +275,11 @@ Significant new features
    the creep of holding bends, which the default :ref:`NoSlip<soNoSlip>` does not. Also available in MJX (without
    :ref:`primalnoslip<option-flag-primalnoslip>`) and MuJoCo Warp. In the visualizer, tendons with capstan friction and
    the default color are colored by tension. Example models are in
-   `model/tendon <https://github.com/google-deepmind/mujoco/tree/main/model/tendon>`__ (:issue:`3005`). Below, a
-   frictional site (a), a wrapped cylinder (b), and the tensions on either side of two frictional bends (c).
+   `model/tendon <https://github.com/google-deepmind/mujoco/tree/main/model/tendon>`__ (:issue:`3005`). Inspired by
+   `MuJoCable <https://github.com/MuJoCable/mujoco-cable-dynamics>`__
+   (`Zhang et al., 2026 <https://arxiv.org/abs/2609.09612>`__), a complementary plugin that supports iterative routing
+   over general and mesh surfaces. Below, a frictional site (a), a wrapped cylinder (b), and the tensions on either
+   side of two frictional bends (c).
 
    .. image:: images/modeling/tendon_capstan_light.svg
       :align: center
@@ -699,8 +710,11 @@ Significant new features
      angle of the hinge, so the tendon can be reeled in, paid out completely and wound the other way without additional
      state. Instead of a site, the drum can be followed by the idlers of a wrapping chain. See :ref:`Spools<CSpool>` and
      the `winch example <https://github.com/google-deepmind/mujoco/tree/main/model/tendon>`__. Added
-     :ref:`mjWRAP_SPOOL<mjtWrap>` and ``mjsWrap.turns``. Below, a drum at three angles of the hinge and a fairlead
-     displaced along the axis.
+     :ref:`mjWRAP_SPOOL<mjtWrap>` and ``mjsWrap.turns``. For related winch and spool support, as well as iterative
+     routing over general and mesh surfaces, see the complementary
+     `MuJoCable <https://github.com/MuJoCable/mujoco-cable-dynamics>`__ plugin
+     (`Zhang et al., 2026 <https://arxiv.org/abs/2609.09612>`__). Below, a drum at three angles of the hinge and a
+     fairlead displaced along the axis.
 
      .. image:: images/modeling/tendon_spool_light.svg
         :align: center
@@ -729,7 +743,9 @@ Engine
       damping and a taut one could push. Now the spring and damper combine into a smooth tension that is zero when
       slack, never negative and at most three times the spring force. A cable with zero stiffness now applies no force,
       including from its damping, and the compiler warns when such a cable is damped. Damped cables now also render as
-      catenaries when slack. All other tendons are unchanged. This applies to MJX and MuJoCo Warp as well.
+      catenaries when slack. All other tendons are unchanged. This applies to MJX and MuJoCo Warp as well. Inspired by
+      `MuJoCable <https://github.com/MuJoCable/mujoco-cable-dynamics>`__
+      (`Zhang et al., 2026 <https://arxiv.org/abs/2609.09612>`__).
 
       **Migration:** To keep the previous behavior for lengths above a small :math:`\epsilon > 0`, set
       :at:`springlength` to ``"eps L"`` (for example ``"1e-6 L"``; this disables catenary rendering and lets tensile
