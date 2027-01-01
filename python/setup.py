@@ -78,6 +78,60 @@ def get_plugin_lib_patterns():
     return ['lib*']
 
 
+def find_plugin_path(
+    mujoco_path, library_path, include_path, framework_path, is_apple
+):
+  """Resolves the MuJoCo plugin directory from env or under MUJOCO_PATH."""
+  plugin_path = os.environ.get(MUJOCO_PLUGIN_PATH)
+  if plugin_path:
+    if not os.path.isdir(plugin_path):
+      raise RuntimeError(
+          f'{MUJOCO_PLUGIN_PATH} directory does not exist: {plugin_path}'
+      )
+    return plugin_path
+
+  roots = []
+  if framework_path is not None:
+    roots.append(framework_path)
+  else:
+    norm_include = os.path.normpath(include_path)
+    if os.path.basename(norm_include) == 'include':
+      roots.append(os.path.dirname(norm_include))
+    else:
+      roots.append(norm_include)
+  roots.append(mujoco_path)
+
+  candidates = []
+  seen = set()
+
+  def add_candidate(path):
+    norm = os.path.normpath(path)
+    if norm not in seen:
+      seen.add(norm)
+      candidates.append(norm)
+
+  for i, root in enumerate(roots):
+    add_candidate(os.path.join(root, 'bin', 'mujoco_plugin'))
+    if i == 0 and framework_path is None:
+      add_candidate(os.path.join(library_path, 'mujoco_plugin'))
+    add_candidate(os.path.join(root, 'lib', 'mujoco_plugin'))
+    if is_apple:
+      add_candidate(
+          os.path.join(root, 'MuJoCo.app', 'Contents', 'MacOS', 'mujoco_plugin')
+      )
+
+  for candidate in candidates:
+    if os.path.isdir(candidate):
+      return candidate
+
+  searched = ', '.join(candidates)
+  raise RuntimeError(
+      f'{MUJOCO_PLUGIN_PATH} environment variable is not set and no plugin'
+      f' directory was found under {MUJOCO_PATH} (searched: {searched}). Set'
+      f' {MUJOCO_PLUGIN_PATH} explicitly.'
+  )
+
+
 def start_and_end(iterable):
   it = iter(iterable)
   while True:
@@ -329,19 +383,16 @@ class BuildCMakeExtension(build_ext.build_ext):
       shutil.copyfile(src, os.path.join(plugin_dir, filename))
 
   def _find_mujoco(self):
-    if MUJOCO_PATH in os.environ or MUJOCO_PLUGIN_PATH in os.environ:
-      if not (
-        os.environ.get(MUJOCO_PATH) and os.environ.get(MUJOCO_PLUGIN_PATH)
-      ):
-        raise RuntimeError(
-          'Set both MUJOCO_PATH and MUJOCO_PLUGIN_PATH to nonempty SDK paths'
-        )
-      self._sdk_root = os.environ[MUJOCO_PATH]
-      plugin_path = os.environ[MUJOCO_PLUGIN_PATH]
+    mujoco_path = os.environ.get(MUJOCO_PATH)
+    plugin_path = None
+    if mujoco_path:
+      self._sdk_root = mujoco_path
+    elif MUJOCO_PATH in os.environ or MUJOCO_PLUGIN_PATH in os.environ:
+      raise RuntimeError(f'{MUJOCO_PATH} environment variable is not set')
     else:
       if not self._repo_root:
         raise RuntimeError(
-          'A prepared sdist requires MUJOCO_PATH and MUJOCO_PLUGIN_PATH; '
+          'A prepared sdist requires MUJOCO_PATH; '
           'build from a full MuJoCo checkout for an automatic engine build'
         )
       self._build_mujoco()
@@ -350,17 +401,26 @@ class BuildCMakeExtension(build_ext.build_ext):
     include_path = None
     for directory, subdirs, filenames in os.walk(self._sdk_root):
       if self._is_apple and 'mujoco.framework' in subdirs:
-        return (
-          os.path.join(directory, 'mujoco.framework/Versions/A'),
-          os.path.join(directory, 'mujoco.framework/Headers'),
-          plugin_path,
-          directory,
-        )
+        library_path = os.path.join(directory, 'mujoco.framework/Versions/A')
+        include_path = os.path.join(directory, 'mujoco.framework/Headers')
+        if plugin_path is None:
+          plugin_path = find_plugin_path(
+              self._sdk_root,
+              library_path,
+              include_path,
+              directory,
+              self._is_apple,
+          )
+        return library_path, include_path, plugin_path, directory
       if fnmatch.filter(filenames, get_mujoco_lib_pattern()):
         library_path = directory
       if os.path.exists(os.path.join(directory, 'mujoco/mujoco.h')):
         include_path = directory
       if library_path and include_path:
+        if plugin_path is None:
+          plugin_path = find_plugin_path(
+              self._sdk_root, library_path, include_path, None, self._is_apple
+          )
         return library_path, include_path, plugin_path, None
     raise RuntimeError('Cannot find MuJoCo library and/or include paths')
 

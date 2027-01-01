@@ -191,15 +191,33 @@ class SourceBuildTest(unittest.TestCase):
   def test_incomplete_sdk_environment_does_not_build_engine(self):
     self.command._repo_root = str(self.tmp / 'checkout')
     for env in (
-      {'MUJOCO_PATH': 'sdk'},
+      {'MUJOCO_PATH': ''},
       {'MUJOCO_PLUGIN_PATH': 'plugins'},
       {'MUJOCO_PATH': '', 'MUJOCO_PLUGIN_PATH': 'plugins'},
     ):
       with self.subTest(env=env), mock.patch.dict(os.environ, env, clear=True):
         with mock.patch.object(self.command, '_build_mujoco') as build:
-          with self.assertRaisesRegex(RuntimeError, 'both MUJOCO_PATH'):
+          with self.assertRaisesRegex(
+            RuntimeError, 'MUJOCO_PATH environment variable is not set'
+          ):
             self.command._find_mujoco()
         build.assert_not_called()
+
+  def test_explicit_sdk_autodetects_plugins_without_rebuilding(self):
+    sdk, lib, include = self.sdk()
+    plugins = lib / 'mujoco_plugin'
+    plugins.mkdir()
+    self.command._repo_root = str(self.tmp / 'checkout')
+    for env in (
+      {'MUJOCO_PATH': str(sdk)},
+      {'MUJOCO_PATH': str(sdk), 'MUJOCO_PLUGIN_PATH': ''},
+    ):
+      with self.subTest(env=env), mock.patch.dict(os.environ, env, clear=True):
+        with mock.patch.object(self.command, '_build_mujoco') as build:
+          paths = self.command._find_mujoco()
+        build.assert_not_called()
+        self.assertEqual(paths, (str(lib), str(include), str(plugins), None))
+        self.assertEqual(self.command._sdk_root, str(sdk))
 
   def test_explicit_sdk_is_used_without_rebuilding(self):
     sdk, lib, include = self.sdk()
@@ -353,10 +371,21 @@ class SourceBuildTest(unittest.TestCase):
         plugins = self.tmp / 'plugins' / system
         plugins.mkdir(parents=True)
         (plugins / name).touch()
+        self.command._is_apple = system == 'Darwin'
+        self.command._mujoco_library_path = str(self.tmp / 'sdk' / system)
         self.command._mujoco_plugins_path = str(plugins)
         self.command.build_lib = str(self.tmp / 'wheel' / system)
-        with mock.patch.object(
-          self.module['platform'], 'system', return_value=system
+        with (
+          mock.patch.object(
+            self.module['platform'], 'system', return_value=system
+          ),
+          mock.patch.object(
+            self.module['shutil'], 'which', return_value='/usr/bin/patchelf'
+          ),
+          mock.patch.object(
+            self.module['subprocess'], 'check_output', return_value=''
+          ),
+          mock.patch.object(self.module['subprocess'], 'check_call'),
         ):
           self.command._copy_plugin_libraries()
         wheel = self.tmp / 'wheel' / system / 'mujoco/plugin'
